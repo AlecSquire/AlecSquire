@@ -54,18 +54,21 @@
   },
   {
    "file": "fx/monster/8.mp3",
-   "lufs": -70.0,
-   "seconds": 0.31
+   "lufs": -14.8,
+   "seconds": 0.31,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/monster/9.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -15.5,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/monster/10.mp3",
-   "lufs": -70.0,
-   "seconds": 0.39
+   "lufs": -15.9,
+   "seconds": 0.39,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/monster/11.mp3",
@@ -101,8 +104,9 @@
   },
   {
    "file": "fx/giant/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -15.5,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/giant/5.mp3",
@@ -116,8 +120,9 @@
   },
   {
    "file": "fx/giant/7.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -13.2,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/giant/8.mp3",
@@ -248,35 +253,41 @@
   },
   {
    "file": "fx/werewolf/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -13.7,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "slime": [
   {
    "file": "fx/slime/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.16
+   "lufs": -19.1,
+   "seconds": 0.16,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/slime/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.29
+   "lufs": -24.2,
+   "seconds": 0.29,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/slime/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -23.7,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/slime/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.16
+   "lufs": -19.9,
+   "seconds": 0.16,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/slime/5.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -17.7,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "catMeow": [
@@ -321,8 +332,9 @@
  "puppy": [
   {
    "file": "fx/puppy/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -14.5,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "sheepBaa": [
@@ -362,18 +374,21 @@
  "pigOink": [
   {
    "file": "fx/pigOink/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.39
+   "lufs": -17.6,
+   "seconds": 0.39,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/pigOink/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.37
+   "lufs": -18.2,
+   "seconds": 0.37,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/pigOink/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -15.4,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/pigOink/4.mp3",
@@ -382,13 +397,15 @@
   },
   {
    "file": "fx/pigOink/5.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -30.5,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/pigOink/6.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -22.8,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/pigOink/7.mp3",
@@ -451,8 +468,9 @@
  "mosquito": [
   {
    "file": "fx/mosquito/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.39
+   "lufs": -7.0,
+   "seconds": 0.39,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "laugh": [
@@ -639,8 +657,9 @@
   },
   {
    "file": "fx/door/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -21.0,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/door/5.mp3",
@@ -710,8 +729,9 @@
   },
   {
    "file": "fx/creak/6.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -38.0,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/creak/7.mp3",
@@ -729,13 +749,15 @@
  "thud": [
   {
    "file": "fx/thud/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.37
+   "lufs": -25.7,
+   "seconds": 0.37,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/thud/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -31.1,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/thud/3.mp3",
@@ -746,67 +768,79 @@
  "stepsWood": [
   {
    "file": "fx/stepsWood/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.31
+   "lufs": -24.7,
+   "seconds": 0.31,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsWood/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.31
+   "lufs": -25.1,
+   "seconds": 0.31,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsWood/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -26.0,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsWood/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -34.8,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsWood/5.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -36.0,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsWood/6.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -29.2,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "stepsStone": [
   {
    "file": "fx/stepsStone/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.16
+   "lufs": -25.9,
+   "seconds": 0.16,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsStone/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.16
+   "lufs": -25.5,
+   "seconds": 0.16,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsStone/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -31.4,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "stepsSand": [
   {
    "file": "fx/stepsSand/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -32.0,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsSand/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.29
+   "lufs": -31.1,
+   "seconds": 0.29,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/stepsSand/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -32.7,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "stepsWater": [
@@ -841,7 +875,13 @@
    "seconds": 0.6
   }
  ],
- "stepsMud": [],
+ "stepsMud": [
+  {
+   "file": "fx/stepsMud/1.mp3",
+   "lufs": -46.6,
+   "measured": "mean_volume (too short for LUFS)"
+  }
+ ],
  "punch": [
   {
    "file": "fx/punch/1.mp3",
@@ -889,13 +929,15 @@
  "swordDraw": [
   {
    "file": "fx/swordDraw/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.31
+   "lufs": -16.5,
+   "seconds": 0.31,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swordDraw/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.31
+   "lufs": -15.6,
+   "seconds": 0.31,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swordDraw/3.mp3",
@@ -906,8 +948,9 @@
  "swish": [
   {
    "file": "fx/swish/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -17.3,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swish/2.mp3",
@@ -916,35 +959,41 @@
   },
   {
    "file": "fx/swish/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -15.9,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swish/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -17.3,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swish/5.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -18.8,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/swish/6.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -19.1,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "arrow": [
   {
    "file": "fx/arrow/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -24.0,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/arrow/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -20.5,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/arrow/3.mp3",
@@ -1067,7 +1116,23 @@
    "seconds": 0.68
   }
  ],
- "glassClink": [],
+ "glassClink": [
+  {
+   "file": "fx/glassClink/1.mp3",
+   "lufs": -34.0,
+   "measured": "mean_volume (too short for LUFS)"
+  },
+  {
+   "file": "fx/glassClink/2.mp3",
+   "lufs": -42.5,
+   "measured": "mean_volume (too short for LUFS)"
+  },
+  {
+   "file": "fx/glassClink/3.mp3",
+   "lufs": -46.1,
+   "measured": "mean_volume (too short for LUFS)"
+  }
+ ],
  "cork": [
   {
    "file": "fx/cork/1.mp3",
@@ -1076,8 +1141,9 @@
   },
   {
    "file": "fx/cork/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -36.4,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "chest": [
@@ -1100,23 +1166,27 @@
   },
   {
    "file": "fx/coins/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -15.9,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.29
+   "lufs": -20.7,
+   "seconds": 0.29,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/4.mp3",
-   "lufs": -70.0,
-   "seconds": 0.39
+   "lufs": -18.6,
+   "seconds": 0.39,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/5.mp3",
-   "lufs": -70.0,
-   "seconds": 0.29
+   "lufs": -18.8,
+   "seconds": 0.29,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/6.mp3",
@@ -1130,52 +1200,61 @@
   },
   {
    "file": "fx/coins/8.mp3",
-   "lufs": -70.0,
-   "seconds": 0.26
+   "lufs": -16.2,
+   "seconds": 0.26,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/9.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -18.6,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/10.mp3",
-   "lufs": -70.0,
-   "seconds": 0.21
+   "lufs": -18.5,
+   "seconds": 0.21,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/coins/11.mp3",
-   "lufs": -70.0,
-   "seconds": 0.18
+   "lufs": -18.9,
+   "seconds": 0.18,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "chains": [
   {
    "file": "fx/chains/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -14.9,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/chains/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.39
+   "lufs": -18.5,
+   "seconds": 0.39,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/chains/3.mp3",
-   "lufs": -70.0,
-   "seconds": 0.42
+   "lufs": -15.9,
+   "seconds": 0.42,
+   "measured": "mean_volume (too short for LUFS)"
   }
  ],
  "bubbles": [
   {
    "file": "fx/bubbles/1.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -14.6,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/bubbles/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.34
+   "lufs": -15.5,
+   "seconds": 0.34,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/bubbles/3.mp3",
@@ -1306,8 +1385,9 @@
   },
   {
    "file": "fx/curse/2.mp3",
-   "lufs": -70.0,
-   "seconds": 0.24
+   "lufs": -22.2,
+   "seconds": 0.24,
+   "measured": "mean_volume (too short for LUFS)"
   },
   {
    "file": "fx/curse/3.mp3",

@@ -75,8 +75,9 @@ const fxManifest: Record<string, { file: string; lufs: number }[]> = JSON.parse(
 /** A one-shot concept with its variant files; one variant is picked at random each time it plays. */
 const fx = (concept: string, volume = 0.8) => {
   const variants = (fxManifest[concept] ?? []).map((v) => v.file);
-  if (!variants.length) throw new Error(`sfx/manifest.json has no files for "${concept}"`);
-  return { id: `fx/${concept}`, file: variants[0]!, variants, volume };
+  // Never crash startup over one missing sound: warn, and the director skips it (file "").
+  if (!variants.length) console.warn(`⚠  sfx/manifest.json has no files for "${concept}" — skipping it`);
+  return { id: `fx/${concept}`, file: variants[0] ?? "", variants, volume };
 };
 /** An extra looping bed from ./sfx/beds. */
 const bed = (name: string, volume = 0.6) => ({ id: `fx/beds/${name}`, file: `fx/beds/${name}.mp3`, volume });

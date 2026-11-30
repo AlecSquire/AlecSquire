@@ -329,6 +329,7 @@ export class Director {
       for (const { key, p } of fired) {
         picks.push({ question: "accent", answer: key, p });
         const cue: Accent = accents[key];
+        if (!cue.file) continue; // a sound with no files on disk
         if (cue.family) {
           if (familiesUsed.has(cue.family)) continue;
           familiesUsed.add(cue.family);

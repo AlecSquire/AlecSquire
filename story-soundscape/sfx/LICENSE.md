@@ -256,3 +256,5 @@ Each file keeps its original licence; CC-BY and CC-BY-SA require the credit belo
 | bed cave | 1 | [Fantasy Sound Effects Library](https://opengameart.org/content/fantasy-sound-effects-library) | Little Robot Sound Factory | CC-BY 3.0 |
 | bed deck | 1 | [JC Sounds - Pirate Pack Vol 1](https://opengameart.org/content/jc-sounds-pirate-pack-vol-1) | JC Sounds | CC-BY 4.0 |
 | bed seaStorm | 1 | [JC Sounds - Pirate Pack Vol 1](https://opengameart.org/content/jc-sounds-pirate-pack-vol-1) | JC Sounds | CC-BY 4.0 |
+| stepsMud | 1 | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | see source page | CC0 |
+| glassClink | 1-3 | [JC Sounds Pirate Pack Vol 1](https://opengameart.org/content/jc-sounds-pirate-pack-vol-1) | see source page | CC-BY 4.0 |
