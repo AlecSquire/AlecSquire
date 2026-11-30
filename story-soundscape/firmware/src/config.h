@@ -39,6 +39,10 @@
 // The BOOT button on most dev boards. Short press: pause/resume listening. Long press: new story.
 #define BUTTON_PIN 0
 
+// 0 = speaker only: the box just plays scenes while your phone (the web page) is the mic.
+// 1 = the box's own INMP441 mic streams to the server (needs whisper.cpp, see docs/esp32.md).
+#define MIC_ENABLED 0
+
 // Mic level. INMP441 delivers 24-bit audio in 32-bit words; shifting right by 14 gives
 // a usable 16-bit level. Lower = louder (13 = +6 dB), higher = quieter.
 #define MIC_SHIFT 14

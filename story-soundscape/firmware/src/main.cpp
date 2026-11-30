@@ -154,7 +154,7 @@ void setup() {
     Serial.println("SD card has no /sounds folder — copy it from `npm run sounds:sd`");
   }
   mixer::begin(SD, AMP_BCLK, AMP_LRC, AMP_DIN, SPEAKER_VOLUME);
-  micBegin();
+  if (MIC_ENABLED) micBegin();
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // modem sleep adds latency and drops audio frames
@@ -174,6 +174,6 @@ void setup() {
 
 void loop() {
   ws.loop();
-  micPump();
+  if (MIC_ENABLED) micPump();
   buttonPump();
 }

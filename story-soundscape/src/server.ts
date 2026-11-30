@@ -157,10 +157,15 @@ function onConnection(ws: WebSocket, req: IncomingMessage) {
 
   // Binary frames = 16 kHz mono 16-bit PCM from a device without its own speech-to-text.
   let transcriber: WhisperTranscriber | undefined;
+  let warnedNoWhisper = false;
 
   ws.on("message", (data, isBinary) => {
     if (isBinary) {
-      if (!whisperUrl) return void ws.send(JSON.stringify({ type: "error", message: "Server has no WHISPER_URL for audio input." }));
+      if (!whisperUrl) {
+        if (!warnedNoWhisper) ws.send(JSON.stringify({ type: "error", message: "Server has no WHISPER_URL for audio input — set it, or set MIC_ENABLED 0 on the box." }));
+        warnedNoWhisper = true;
+        return;
+      }
       transcriber ??= new WhisperTranscriber(whisperUrl, addNarration);
       transcriber.push(data as Buffer);
       return;
