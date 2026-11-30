@@ -43,6 +43,12 @@ export interface Layer extends Sound {
   readonly key: string;
   readonly question: string;
   readonly yes: string;
+  /**
+   * "scene":  part of the place — stays while the story stays there (a fire, birdsong, traffic).
+   * "moment": something happening — needs a mention in the newest passage, and expires on its own
+   *           (`MOMENT_MAX_MS` in the director) unless the story mentions it again.
+   */
+  readonly lifetime: "scene" | "moment";
 }
 
 export interface Accent extends Sound {
@@ -136,12 +142,16 @@ export const groups = {
 // Independent layers
 // ---------------------------------------------------------------------------------------------
 
-const layer = <K extends string>(key: K, sound: Sound, yes: string): Layer & { readonly key: K } => ({
+const layer = <K extends string>(key: K, sound: Sound, yes: string, lifetime: Layer["lifetime"] = "scene"): Layer & { readonly key: K } => ({
   kind: "layer",
   key,
   ...sound,
-  question: `At the END of the newest passage, would the character hear this right now: ${yes}`,
+  question:
+    lifetime === "scene"
+      ? `At the END of the newest passage, is this part of the place the character is in, so they'd hear it right now: ${yes}`
+      : `Does the NEWEST passage itself describe this sound happening now (not just earlier in the story): ${yes}`,
   yes,
+  lifetime,
 });
 
 export const layers = [
@@ -149,20 +159,20 @@ export const layers = [
   layer("birds", s("animals", "birds", 0.5), "birdsong — daytime woods, garden or countryside."),
   layer("crickets", s("animals", "crickets", 0.45), "crickets or insects on a warm night outdoors."),
   layer("frogs", s("animals", "frog", 0.45), "frogs croaking by a pond, swamp or marsh."),
-  layer("owl", s("animals", "owl", 0.4), "an owl hooting in night-time woods."),
+  layer("owl", s("animals", "owl", 0.4), "an owl hooting in night-time woods.", "moment"),
   layer("seagulls", s("animals", "seagulls", 0.45), "seagulls by the coast, a harbour or a port."),
-  layer("crows", s("animals", "crows", 0.45), "crows or ravens cawing — bleak fields, graveyards, ominous woods."),
+  layer("crows", s("animals", "crows", 0.45), "crows or ravens cawing — bleak fields, graveyards, ominous woods.", "moment"),
   layer("farm", s("animals", "chickens", 0.4), "farmyard animals — hens, a farm or a homestead."),
   layer("cows", s("animals", "cows", 0.4), "cattle lowing in fields or a barn."),
   layer("sheep", s("animals", "sheep", 0.4), "sheep bleating on hills or pasture."),
   layer("bees", s("animals", "beehive", 0.4), "bees humming — a meadow, garden or hives in summer."),
-  layer("cat", s("animals", "cat-purring", 0.5), "a cat purring close by."),
+  layer("cat", s("animals", "cat-purring", 0.5), "a cat purring close by.", "moment"),
   layer("clock", s("things", "clock", 0.4), "a ticking clock in a quiet room, or tense waiting."),
-  layer("boiling", s("things", "boiling-water", 0.45), "a pot or kettle bubbling — cooking, a cauldron or potion."),
-  layer("typewriter", s("things", "typewriter", 0.45), "someone typing on a typewriter."),
-  layer("chimes", s("things", "wind-chimes", 0.4), "wind chimes on a porch or in a garden."),
+  layer("boiling", s("things", "boiling-water", 0.45), "a pot or kettle bubbling — cooking, a cauldron or potion.", "moment"),
+  layer("typewriter", s("things", "typewriter", 0.45), "someone typing on a typewriter.", "moment"),
+  layer("chimes", s("things", "wind-chimes", 0.4), "wind chimes on a porch or in a garden.", "moment"),
   layer("traffic", s("urban", "traffic", 0.45), "car traffic passing nearby."),
-  layer("siren", s("urban", "ambulance-siren", 0.4), "a siren from a police car, ambulance or fire engine."),
+  layer("siren", s("urban", "ambulance-siren", 0.4), "a siren from a police car, ambulance or fire engine.", "moment"),
   layer("construction", s("places", "construction-site", 0.45), "construction, hammering, or heavy machinery at work."),
 ] as const;
 

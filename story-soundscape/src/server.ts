@@ -47,51 +47,95 @@ const director = new Director(MOCK ? mockJudge : jevJudge());
 if (MOCK) console.warn("⚠  MOCK MODE: a keyword matcher is choosing sounds, not Jev.");
 
 // ---------------------------------------------------------------------------------------------
-// Narration chunking: gather final speech results into passages worth asking Jev about.
+// Narration chunking.
+//
+// Speed matters more than tidy sentences: browsers take a second or two to "finalise" speech, and
+// Jev answers in ~100 ms, so waiting for whole sentences is what made it feel slow. We feed Jev the
+// in-progress words every few words, and whatever's left when the sentence is finalised.
 // ---------------------------------------------------------------------------------------------
 
-const MIN_WORDS = 8;
-const IDLE_FLUSH_MS = 1500;
+const MIN_WORDS = 3; // send as soon as there's this much new narration…
+const IDLE_FLUSH_MS = 600; // …or when the speaker pauses this long
+const PARTIAL_STEP = 3; // in-progress speech: call Jev every this many new words
 let pending = "";
+let pendingSince = 0;
 let idleTimer: NodeJS.Timeout | undefined;
 let inFlight = false;
 let lastScene: Scene | undefined;
 let lastError: string | null = null;
 let lastJevMs: number | null = null;
 
-function addNarration(text: string) {
+/** Words of each in-progress utterance already sent to Jev, so finals only add what's new. */
+const sentWords = new Map<string, number>();
+const words = (t: string) => t.trim().split(/\s+/).filter(Boolean);
+
+function onPartial(id: string, text: string) {
+  const w = words(text);
+  const sent = sentWords.get(id) ?? 0;
+  if (w.length - sent < PARTIAL_STEP) return;
+  sentWords.set(id, w.length);
+  queue(w.slice(sent).join(" "));
+}
+
+/** A finished piece of narration. `id` ties it to earlier partials (the phone); none for the ESP32. */
+function addNarration(text: string, id?: string) {
   text = text.trim();
   if (!text) return;
-  pending = `${pending} ${text}`.trim();
   console.log(`heard: ${text}`);
   broadcast({ type: "heard", text });
+  const w = words(text);
+  const sent = id ? sentWords.get(id) ?? 0 : 0;
+  if (id) sentWords.delete(id);
+  if (w.length > sent) queue(w.slice(sent).join(" "));
+}
+
+function queue(text: string) {
+  if (!pending) pendingSince = Date.now();
+  pending = `${pending} ${text}`.trim();
   clearTimeout(idleTimer);
-  const words = pending.split(/\s+/).length;
-  if (words >= MIN_WORDS && /[.!?…"”]$/.test(pending)) void flush();
+  if (words(pending).length >= MIN_WORDS) void flush();
   else idleTimer = setTimeout(() => void flush(), IDLE_FLUSH_MS);
 }
 
 async function flush() {
   if (inFlight || !pending) return; // the next flush picks up whatever accumulated meanwhile
   const passage = pending;
+  const waitMs = Date.now() - pendingSince;
   pending = "";
   inFlight = true;
   try {
     lastScene = await director.update(passage);
+    lastScene.insight.waitMs = waitMs;
     lastError = null;
     const { insight } = lastScene;
     lastJevMs = insight.latencyMs;
-    console.log(`[jev ${insight.latencyMs}ms] ${insight.picks.map((p) => `${p.question}=${p.answer}(${p.p.toFixed(2)})`).join(" ")}`);
+    console.log(`[jev ${insight.latencyMs}ms, waited ${waitMs}ms for words] "${passage}" → ${insight.picks.map((p) => `${p.question}=${p.answer}(${p.p.toFixed(2)})`).join(" ")}`);
     broadcast(lastScene);
   } catch (err) {
     console.error("director failed:", err);
     lastError = err instanceof Error ? err.message : String(err);
-    broadcast({ type: "error", message: err instanceof Error ? err.message : String(err) });
+    broadcast({ type: "error", message: lastError });
   } finally {
     inFlight = false;
     if (pending) void flush();
   }
 }
+
+// While someone's connected, keep the Jev connection warm so pauses in reading don't cost a handshake.
+setInterval(() => {
+  if (clients.size && !inFlight) void director.warm();
+}, 3000);
+
+// Let moment sounds (kettle, siren…) expire even when nobody is reading.
+setInterval(() => {
+  if (inFlight) return;
+  const scene = director.tick();
+  if (scene) {
+    lastScene = scene;
+    console.log(`[expire] now playing: ${scene.layers.map((l) => l.id).join(", ") || "silence"}`);
+    broadcast(scene);
+  }
+}, 3000);
 
 // ---------------------------------------------------------------------------------------------
 // WebSocket protocol (docs/protocol.md)
@@ -121,12 +165,14 @@ function onConnection(ws: WebSocket, req: IncomingMessage) {
       transcriber.push(data as Buffer);
       return;
     }
-    let msg: { type?: string; text?: string };
+    let msg: { type?: string; text?: string; id?: string };
     try { msg = JSON.parse(String(data)); } catch { return; }
-    if (msg.type === "text" && typeof msg.text === "string") addNarration(msg.text);
+    if (msg.type === "text" && typeof msg.text === "string") addNarration(msg.text, msg.id);
+    else if (msg.type === "partial" && typeof msg.text === "string" && typeof msg.id === "string") onPartial(msg.id, msg.text);
     else if (msg.type === "reset") {
       director.reset();
       pending = "";
+      sentWords.clear();
       lastScene = undefined;
       broadcast({ type: "scene", seq: 0, fadeMs: 2000, master: 0.8, layers: [], accents: [], insight: null });
     }

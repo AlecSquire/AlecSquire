@@ -54,13 +54,24 @@ npm run try -- mystory.txt   # your own text, one passage per line
 - **At most 4 layers**, sharing a loudness budget: the more layers playing, the quieter each one.
 - **Level-matched.** The recordings differ by about 30 dB, so `src/loudness.json` (measured once with ffmpeg) brings them to a common loudness. Then `volume` in the catalog sets the mix (bed vs detail).
 - **Indoors.** A Jev `noul` asks whether the characters are inside. If they are, outdoor sounds drop to about 35% and are muffled.
-- **Weather moves fast; settings drift.** Rain and wind react almost immediately; everything else glides over about 6 s, or 2.5 s on a scene change.
+- **Fast in, slow out.** New sounds reach full volume in about 1.5 s. Leaving sounds fade over about 6 s, or 2.5 s on a scene change.
+- **Sounds expire.** *Scene* layers (fire, birds, traffic) stay while the story stays there. *Moment* layers (kettle, siren, cat purring, typewriter) need a mention in the newest passage and stop 20 s after their last mention, even if you've stopped reading. Accents (thunder, dog bark) play once.
+
+## Speed
+
+Jev answers in about 100 ms, so the work is in not making it wait:
+
+- The browser's in-progress speech is sent as you talk, and the server calls Jev every **3 new words** rather than waiting 1–2 s for the browser to finish each sentence.
+- A free `models.list` request every 3 s keeps the HTTPS connection to Jev open, so a pause in reading doesn't add a fresh handshake (~300 ms).
+- Measured with simulated speech at reading pace: the sound goes out **~120 ms** after the server receives the word, versus ~5.6 s when waiting for finished sentences. Add the browser's own speech lag (a few hundred ms) and the 1.5 s fade-in.
+- Each Jev call's timing is shown on the page ("words waited … · Jev … ms") and in the terminal.
 
 ## Tuning
 
 - **Sounds:** `src/catalog.ts`. Each entry has a `volume` (mix intent) and a `describe` (what Jev reads).
 - **Mix rules:** constants at the top of the director section in `src/director.ts`: `MAX_LAYERS`, `LOUDNESS_BUDGET`, `SWITCH_MARGIN`, `INDOOR_OUTDOOR_LEVEL`, and `shape()` thresholds for how eagerly sounds come in.
-- **How much narration per Jev call:** `MIN_WORDS` and `IDLE_FLUSH_MS` in `src/server.ts`.
+- **How much narration per Jev call:** `PARTIAL_STEP`, `MIN_WORDS` and `IDLE_FLUSH_MS` in `src/server.ts`.
+- **How long moment sounds last:** `MOMENT_HOLD_MS` in `src/director.ts`; which layers are moments is set by `lifetime` in `src/catalog.ts`.
 
 ## Files
 

@@ -14,6 +14,7 @@ let listening = false;
 let recognition;
 let wakeLock;
 let lastScene;
+let recognitionRuns = 0;
 window.debug = { get mixer() { return mixer; } }; // for poking at it from the browser console
 
 // --- Sound gate -------------------------------------------------------------------------------
@@ -95,12 +96,17 @@ function startRecognition() {
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.lang = navigator.language || "en-GB";
+  // Each recognition run numbers its results from 0, so tag them with the run to keep ids unique.
+  const run = ++recognitionRuns;
   recognition.onresult = (e) => {
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
-      if (r.isFinal) send({ type: "text", text: r[0].transcript });
-      else interim += r[0].transcript;
+      const id = `${run}-${i}`;
+      // Send in-progress words too: the server calls Jev every few words instead of waiting
+      // a second or two for the browser to finalise the sentence.
+      if (r.isFinal) send({ type: "text", id, text: r[0].transcript });
+      else { send({ type: "partial", id, text: r[0].transcript }); interim += r[0].transcript; }
     }
     ui.interim.textContent = interim;
   };
@@ -109,7 +115,7 @@ function startRecognition() {
     else if (e.error !== "no-speech" && e.error !== "aborted") showError(`Speech: ${e.error}`);
   };
   // Browsers stop recognition after a pause; keep it going while we're meant to be listening.
-  recognition.onend = () => { if (listening) setTimeout(() => { try { recognition.start(); } catch {} }, 250); };
+  recognition.onend = () => { if (listening) setTimeout(() => { if (listening) startRecognition(); }, 250); };
   recognition.start();
   return true;
 }
@@ -188,7 +194,8 @@ function renderInsight(insight) {
   if (!insight) { ui.insight.replaceChildren(); return; }
   const head = document.createElement("div");
   head.className = "meta";
-  head.textContent = `${insight.model} · ${insight.latencyMs} ms · intensity ${insight.intensity.toFixed(1)}/4${insight.sceneShift > 0.6 ? " · scene change" : ""}`;
+  const waited = insight.waitMs != null ? `words waited ${insight.waitMs} ms · ` : "";
+  head.textContent = `${waited}Jev ${insight.latencyMs} ms · ${insight.model} · intensity ${insight.intensity.toFixed(1)}/4${insight.sceneShift > 0.6 ? " · scene change" : ""}`;
   const chips = insight.picks
     .filter((p) => p.answer !== "none")
     .map((p) => {

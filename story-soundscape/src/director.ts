@@ -76,7 +76,10 @@ export type Questions = typeof questions;
 export type Answers = SystemOneResult<Questions>["answers"];
 
 /** Anything that can answer a SystemOne request — the real Jev client, or the offline mock. */
-export type Judge = (request: SystemOneRequest<Questions>) => Promise<SystemOneResult<Questions>>;
+export type Judge = ((request: SystemOneRequest<Questions>) => Promise<SystemOneResult<Questions>>) & {
+  /** Optional: keep the connection open between calls so the next one isn't slowed by a new handshake. */
+  warm?: () => Promise<unknown>;
+};
 
 // ---------------------------------------------------------------------------------------------
 // Scene output (this is the wire protocol clients render — see docs/protocol.md)
@@ -119,6 +122,8 @@ export interface Insight {
   intensity: number;
   sceneShift: number;
   indoors: number;
+  /** Set by the server: how long the words waited before this Jev call. */
+  waitMs?: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -128,6 +133,8 @@ export interface Insight {
 const STORY_CONTEXT_CHARS = 1500;
 const ACCENT_MIN_CONFIDENCE = 0.55;
 const ACCENT_COOLDOWN_MS = 12_000;
+/** A "moment" layer (kettle, siren, cat purring) keeps going this long after its last mention, then stops. */
+const MOMENT_HOLD_MS = 20_000;
 /** More than this many loops turns to mush (and an ESP32 can only mix a handful). */
 const MAX_LAYERS = 4;
 /** If the layers' combined loudness would exceed this, all of them are scaled down together. */
@@ -159,14 +166,23 @@ export class Director {
   #lastAccentAt = new Map<string, number>();
   /** The one sound currently chosen in each exclusive group ("none" for silence). */
   #groupPick = new Map<GroupKey, string>();
+  /** When each moment layer was last mentioned, and how strongly. */
+  #momentHeard = new Map<string, { at: number; p: number }>();
+  #last?: { passage: string; result: SystemOneResult<Questions> };
 
   constructor(private readonly judge: Judge) {}
+
+  /** Keep the connection to Jev warm (free; no tokens). */
+  warm(): Promise<unknown> {
+    return this.judge.warm?.() ?? Promise.resolve();
+  }
 
   reset(): void {
     this.#story = "";
     this.#presence.clear();
     this.#lastAccentAt.clear();
     this.#groupPick.clear();
+    this.#momentHeard.clear();
   }
 
   async update(passage: string): Promise<Scene> {
@@ -184,19 +200,38 @@ export class Director {
     });
     const latencyMs = Math.round(performance.now() - started);
     this.#story = `${this.#story} ${passage}`.trim();
-    return this.#toScene(passage, result, latencyMs);
+    this.#last = { passage, result };
+    return this.#toScene(passage, result, latencyMs, false);
+  }
+
+  /**
+   * Call every few seconds. If a moment sound has run out (and nobody's read anything since),
+   * returns an updated scene without asking Jev again; otherwise null.
+   */
+  tick(): Scene | null {
+    if (!this.#last) return null;
+    const now = Date.now();
+    const expired = [...this.#momentHeard].filter(([, h]) => now - h.at >= MOMENT_HOLD_MS).map(([id]) => id);
+    if (!expired.length) return null;
+    for (const id of expired) {
+      this.#momentHeard.delete(id);
+      this.#presence.set(id, 0); // gone from the scene; clients fade it out over fadeMs
+    }
+    return this.#toScene(this.#last.passage, this.#last.result, 0, true);
   }
 
   #playingDescriptions(): string[] {
     const out: string[] = [];
     for (const g of Object.values(groups) as Group[])
       for (const m of Object.values(g.members)) if ((this.#presence.get(m.id) ?? 0) > 0.2) out.push(m.describe);
-    for (const l of layers) if ((this.#presence.get(l.id) ?? 0) > 0.2) out.push(l.yes);
+    // Only the lasting parts of the scene. Telling Jev a moment sound is playing makes it keep saying yes.
+    for (const l of layers) if (l.lifetime === "scene" && (this.#presence.get(l.id) ?? 0) > 0.2) out.push(l.yes);
     return out;
   }
 
-  #toScene(passage: string, { answers, model }: SystemOneResult<Questions>, latencyMs: number): Scene {
-    const sceneShift = answers.sceneShift.noul;
+  /** `replay`: re-mix the last answers (for expiry) — don't renew moments or replay accents. */
+  #toScene(passage: string, { answers, model }: SystemOneResult<Questions>, latencyMs: number, replay: boolean): Scene {
+    const sceneShift = replay ? 0 : answers.sceneShift.noul;
     // On a scene change, jump to the new picture; otherwise drift towards it so one odd
     // sentence doesn't yank the whole mix around.
     const alpha = sceneShift > 0.6 ? 1 : 0.55;
@@ -217,10 +252,20 @@ export class Director {
       for (const [label, member] of Object.entries(g.members)) targets.set(member, label === pick ? shape(probs[pick] ?? 0, 0.2, 0.6) : 0);
     }
 
+    const now = Date.now();
     for (const l of layers) {
       const p = answers[`layer_${l.key}`].noul;
-      targets.set(l, shape(p, 0.4, 0.85));
-      if (p > 0.5) picks.push({ question: l.key, answer: "yes", p });
+      if (p > 0.5) picks.push({ question: l.key, answer: l.lifetime === "moment" ? "now" : "yes", p });
+      if (l.lifetime === "scene") {
+        targets.set(l, shape(p, 0.4, 0.85));
+        continue;
+      }
+      // Moment: switch on when the newest passage mentions it, hold for a while, then expire.
+      if (p > 0.6 && !replay) this.#momentHeard.set(l.id, { at: now, p });
+      const heard = this.#momentHeard.get(l.id);
+      const live = heard && now - heard.at < MOMENT_HOLD_MS;
+      if (heard && !live) this.#momentHeard.delete(l.id);
+      targets.set(l, live ? shape(heard.p, 0.4, 0.85) : 0);
     }
 
     const indoors = answers.indoors.noul;
@@ -232,7 +277,9 @@ export class Director {
     for (const [sound, target] of targets) {
       const prev = this.#presence.get(sound.id) ?? 0;
       // Weather turns suddenly in stories ("the heavens opened"), so let it move faster.
-      const a = weatherIds.has(sound.id) ? Math.max(alpha, 0.85) : alpha;
+      // Fast in, slow out: a new sound should arrive with the words; old ones can drift away.
+      const rising = target > prev;
+      const a = rising ? Math.max(alpha, weatherIds.has(sound.id) ? 0.9 : 0.8) : alpha;
       let next = prev + a * (target - prev);
       if (next < 0.04) next = 0;
       this.#presence.set(sound.id, next);
@@ -254,7 +301,7 @@ export class Director {
 
     const accentsOut: AccentCue[] = [];
     const accent = answers.accent;
-    if (accent.choice !== "none") {
+    if (accent.choice !== "none" && !replay) {
       picks.push({ question: "accent", answer: accent.choice, p: accent.confidence });
       const cue = accents[accent.choice];
       const now = Date.now();

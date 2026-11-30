@@ -6,7 +6,8 @@ Connect to `/ws` (`ws://` on port 8080, or `wss://` on 8443). Every client recei
 
 | Message | Meaning |
 |---|---|
-| `{"type":"text","text":"…"}` | A finished piece of narration, from on-device speech-to-text. |
+| `{"type":"partial","id":"3-0","text":"…"}` | In-progress speech (the whole utterance so far). The server calls Jev every 3 new words instead of waiting for the sentence to finish. |
+| `{"type":"text","id":"3-0","text":"…"}` | A finished utterance. `id` (optional) ties it to earlier partials, so only the words not yet sent go to Jev. |
 | binary frame | Raw audio: 16 kHz, mono, signed 16-bit little-endian PCM. The server transcribes it with whisper.cpp, and needs `WHISPER_URL` set. |
 | `{"type":"reset"}` | Start a new story: clears context and fades everything out. |
 

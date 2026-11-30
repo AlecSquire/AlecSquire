@@ -10,7 +10,11 @@ import type { Judge, Questions } from "./director.ts";
 export function jevJudge(): Judge {
   // Reads TYPESAFE_API_KEY (and optional TYPESAFE_DEFAULT_MODEL) from the environment.
   const client = new TypeSafeClient({ timeout: 8000, retry: { maxRetries: 1 } });
-  return (request) => client.systemOne(request);
+  const judge: Judge = (request) => client.systemOne(request);
+  // Listing models costs nothing, and keeps the HTTPS connection alive: after a few idle seconds
+  // the next call would otherwise pay for a fresh TLS handshake (~300 ms) on top of Jev's ~100 ms.
+  judge.warm = () => client.models.list({ retry: { maxRetries: 0 } }).catch(() => {});
+  return judge;
 }
 
 // ---------------------------------------------------------------------------------------------
