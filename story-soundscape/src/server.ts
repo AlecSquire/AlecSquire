@@ -212,9 +212,9 @@ function serveStatic(req: IncomingMessage, res: ServerResponse) {
   }
   let path = decodeURIComponent(url.pathname);
   if (path === "/") path = "/index.html";
-  const isCc0 = path.startsWith("/sounds/cc0/");
-  const base = isCc0 ? join(ROOT, "sfx") : path.startsWith("/sounds/") ? ROOT : join(ROOT, "public");
-  const file = normalize(join(base, isCc0 ? path.slice("/sounds/cc0/".length) : path));
+  const isFx = path.startsWith("/sounds/fx/");
+  const base = isFx ? join(ROOT, "sfx") : path.startsWith("/sounds/") ? ROOT : join(ROOT, "public");
+  const file = normalize(join(base, isFx ? path.slice("/sounds/fx/".length) : path));
   if (!file.startsWith(base) || !existsSync(file) || !statSync(file).isFile()) {
     if (path.startsWith("/sounds/")) console.warn(`missing sound file: ${path} — run \`npm run sounds\``);
     res.writeHead(404).end("not found");

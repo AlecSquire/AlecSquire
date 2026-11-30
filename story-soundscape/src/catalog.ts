@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 /**
  * The sound catalog: every sound the director can use, and how Jev should think about it.
  *
@@ -53,6 +55,8 @@ export interface Layer extends Sound {
 
 export interface Accent extends Sound {
   readonly describe: string;
+  /** Alternative files for the same moment; one is picked at random so repeats differ. */
+  readonly variants?: readonly string[];
   /**
    * Accents in the same family don't stack: only the most likely plays, then the family rests
    * briefly. "creature": a bear shouldn't also get a monster roar. "voice": people noises, which
@@ -63,12 +67,28 @@ export interface Accent extends Sound {
   readonly durationMs: number;
 }
 
-/** A one-shot from ./sfx (CC0, committed to the repo — see sfx/LICENSE.md). Served at /sounds/cc0/. */
-const fx = (name: string, volume = 0.8) => ({ id: `cc0/${name}`, file: `cc0/${name}.mp3`, volume });
+// Story one-shots and extra beds live in ./sfx (committed; credits in sfx/LICENSE.md), served at
+// /sounds/fx/. sfx/manifest.json lists each concept's variant files and their measured loudness.
+const fxManifest: Record<string, { file: string; lufs: number }[]> = JSON.parse(
+  readFileSync(new URL("../sfx/manifest.json", import.meta.url), "utf8"),
+);
+/** A one-shot concept with its variant files; one variant is picked at random each time it plays. */
+const fx = (concept: string, volume = 0.8) => {
+  const variants = (fxManifest[concept] ?? []).map((v) => v.file);
+  if (!variants.length) throw new Error(`sfx/manifest.json has no files for "${concept}"`);
+  return { id: `fx/${concept}`, file: variants[0]!, variants, volume };
+};
+/** An extra looping bed from ./sfx/beds. */
+const bed = (name: string, volume = 0.6) => ({ id: `fx/beds/${name}`, file: `fx/beds/${name}.mp3`, volume });
 
-/** Where a catalog file lives on disk: Moodist downloads in ./sounds, committed one-shots in ./sfx. */
+/** Measured loudness (LUFS) of every ./sfx file, for level-matching. */
+export const fxLoudness: Record<string, number> = Object.fromEntries(
+  Object.values(fxManifest).flat().map((v) => [v.file, v.lufs]),
+);
+
+/** Where a catalog file lives on disk: Moodist downloads in ./sounds, story one-shots in ./sfx. */
 export function soundPath(root: string, file: string): string {
-  return file.startsWith("cc0/") ? `${root}/sfx/${file.slice(4)}` : `${root}/sounds/${file}`;
+  return file.startsWith("fx/") ? `${root}/sfx/${file.slice(3)}` : `${root}/sounds/${file}`;
 }
 
 const s = (category: string, name: string, volume = 0.8) => ({
@@ -110,6 +130,8 @@ export const groups = {
       submarine: { ...s("transport", "submarine", 0.6), describe: "Inside a submarine or deep underwater vessel." },
       underwater: { ...s("places", "underwater", 0.6), describe: "Swimming or sinking underwater." },
       jungle: { ...s("nature", "jungle", 0.6), describe: "A jungle or tropical rainforest." },
+      cave: { ...bed("cave", 0.6), describe: "Inside a cave, cavern, tunnel, mine or dungeon deep underground." },
+      deck: { ...bed("deck", 0.6), describe: "On the creaking deck of a wooden ship, a pirate ship or galleon." },
     },
   },
   rain: {
@@ -125,6 +147,7 @@ export const groups = {
       tent: { ...s("rain", "rain-on-tent", 0.7), describe: "Rain drumming on a tent or canvas shelter." },
       umbrella: { ...s("rain", "rain-on-umbrella", 0.7), describe: "Rain on an umbrella or hood while walking in it." },
       car: { ...s("rain", "rain-on-car-roof", 0.7), describe: "Rain on the roof of a car or carriage." },
+      seaStorm: { ...bed("seaStorm", 0.75), describe: "A wild storm at sea: crashing waves, howling wind and pouring rain together." },
     },
   },
   wind: {
@@ -210,23 +233,81 @@ export const accents = {
   radio: { ...s("things", "tuning-radio", 0.5), durationMs: 5000, describe: "A radio is switched on or tuned, crackling static." },
   morse: { ...s("things", "morse-code", 0.5), durationMs: 5000, describe: "A telegraph or morse code signal taps out." },
   siren: { ...s("urban", "ambulance-siren", 0.5), durationMs: 7000, describe: "A siren wails as an emergency vehicle passes." },
-  // Story one-shots (CC0). durationMs is a cap; these play to their natural end.
+  // Story one-shots from ./sfx (credits in sfx/LICENSE.md). durationMs is a cap; these play to their end.
   bear: { ...fx("bear", 0.9), durationMs: 10000, describe: "A bear appears, growls, roars or charges.", family: "creature" },
-  monster: { ...fx("monster", 0.9), durationMs: 10000, describe: "A monster, dragon, yeti or fearsome beast appears, roars or snarls.", family: "creature" },
+  monster: { ...fx("monster", 0.9), durationMs: 10000, describe: "A monster, yeti or fearsome beast appears, roars or snarls.", family: "creature" },
   giant: { ...fx("giant", 0.85), durationMs: 10000, describe: "A troll, ogre, giant or big lumbering creature grunts, grumbles or stomps about.", family: "creature" },
-  swords: { ...fx("swords", 0.8), durationMs: 10000, describe: "Swords clash or a blade is drawn — a fight, duel or battle." },
-  punch: { ...fx("punch", 0.8), durationMs: 10000, describe: "Someone is hit, punched, bonked or knocked over, or something thrown lands with a thud." },
-  door: { ...fx("door", 0.7), durationMs: 10000, describe: "A door opens, closes or slams." },
-  creak: { ...fx("creak", 0.7), durationMs: 10000, describe: "Something creaks — floorboards, a gate, a rope, a ship's timbers or a rickety bridge." },
-  splash: { ...fx("splash", 0.8), durationMs: 10000, describe: "Something or someone splashes or falls into water." },
-  snore: { ...fx("snore", 0.7), durationMs: 10000, describe: "Someone falls asleep or snores.", family: "voice" },
-  burp: { ...fx("burp", 0.8), durationMs: 10000, describe: "Someone burps.", family: "voice" },
+  dragon: { ...fx("dragon", 0.9), durationMs: 10000, describe: "A dragon appears, growls, roars or breathes fire.", family: "creature" },
+  dinosaur: { ...fx("dinosaur", 0.85), durationMs: 10000, describe: "A dinosaur appears, roars or calls.", family: "creature" },
+  goblin: { ...fx("goblin", 0.75), durationMs: 10000, describe: "A goblin, imp, gremlin, pixie or mischievous little creature cackles, chatters or squeaks.", family: "creature" },
+  ghost: { ...fx("ghost", 0.75), durationMs: 10000, describe: "A ghost, spirit or phantom appears, moans or wails.", family: "creature" },
+  zombie: { ...fx("zombie", 0.75), durationMs: 10000, describe: "A zombie or mummy shuffles, groans or moans.", family: "creature" },
+  werewolf: { ...fx("werewolf", 0.85), durationMs: 10000, describe: "A werewolf or wolfman appears, snarls or howls.", family: "creature" },
+  slime: { ...fx("slime", 0.7), durationMs: 10000, describe: "Something slimy squelches, oozes, splats or goes gloop." },
+  catMeow: { ...fx("catMeow", 0.7), durationMs: 10000, describe: "A cat or kitten appears or meows.", family: "creature" },
+  dogGrowl: { ...fx("dogGrowl", 0.75), durationMs: 10000, describe: "A dog growls, snarls or grumbles menacingly.", family: "creature" },
+  puppy: { ...fx("puppy", 0.7), durationMs: 10000, describe: "A puppy yaps or a small dog barks playfully.", family: "creature" },
+  sheepBaa: { ...fx("sheepBaa", 0.7), durationMs: 10000, describe: "A sheep or lamb appears or baas.", family: "creature" },
+  cowMoo: { ...fx("cowMoo", 0.75), durationMs: 10000, describe: "A cow appears or moos.", family: "creature" },
+  pigOink: { ...fx("pigOink", 0.7), durationMs: 10000, describe: "A pig appears, oinks, snorts or squeals.", family: "creature" },
+  duckQuack: { ...fx("duckQuack", 0.7), durationMs: 10000, describe: "A duck appears or quacks.", family: "creature" },
+  chicken: { ...fx("chicken", 0.7), durationMs: 10000, describe: "A chicken, hen, rooster or chick appears, clucks or cheeps.", family: "creature" },
+  horseNeigh: { ...fx("horseNeigh", 0.7), durationMs: 10000, describe: "A horse or pony neighs, whinnies or snorts.", family: "creature" },
+  horseTrot: { ...fx("horseTrot", 0.75), durationMs: 10000, describe: "A horse trots or clip-clops along, or a cart is pulled by a horse." },
+  owlScreech: { ...fx("owlScreech", 0.6), durationMs: 10000, describe: "An owl hoots or screeches.", family: "creature" },
+  crowCaw: { ...fx("crowCaw", 0.6), durationMs: 10000, describe: "A crow, raven or magpie appears or caws.", family: "creature" },
+  mosquito: { ...fx("mosquito", 0.6), durationMs: 10000, describe: "A mosquito, fly or insect buzzes annoyingly." },
+  laugh: { ...fx("laugh", 0.7), durationMs: 10000, describe: "Someone laughs, giggles or chuckles happily.", family: "voice" },
+  evilLaugh: { ...fx("evilLaugh", 0.75), durationMs: 10000, describe: "A villain, witch, wizard or baddie laughs wickedly or cackles.", family: "voice" },
+  cheer: { ...fx("cheer", 0.7), durationMs: 10000, describe: "A crowd cheers, celebrates or roars with joy." },
+  applause: { ...fx("applause", 0.7), durationMs: 10000, describe: "People clap or applaud." },
+  crowdShout: { ...fx("crowdShout", 0.65), durationMs: 10000, describe: "A crowd shouts, argues, jeers or riots." },
+  battleCry: { ...fx("battleCry", 0.75), durationMs: 10000, describe: "Someone shouts a battle cry, yells 'charge!' or roars into a fight.", family: "voice" },
   scream: { ...fx("scream", 0.7), durationMs: 10000, describe: "Someone screams or shrieks in fright.", family: "voice" },
   gasp: { ...fx("gasp", 0.7), durationMs: 10000, describe: "Someone gasps in surprise or shock.", family: "voice" },
-  laugh: { ...fx("laugh", 0.7), durationMs: 10000, describe: "Someone laughs, giggles or cackles.", family: "voice" },
-  spell: { ...fx("spell", 0.8), durationMs: 10000, describe: "Magic happens — a spell, a wand, a wizard, a fairy, or something appears or vanishes by magic." },
-  coins: { ...fx("coins", 0.8), durationMs: 10000, describe: "Coins jingle — treasure, gold, money or a reward." },
-  chains: { ...fx("chains", 0.8), durationMs: 10000, describe: "Chains rattle — a prisoner, a dungeon, shackles or a ghost." },
+  sneeze: { ...fx("sneeze", 0.75), durationMs: 10000, describe: "Someone sneezes.", family: "voice" },
+  baby: { ...fx("baby", 0.65), durationMs: 10000, describe: "A baby cries, wails or babbles.", family: "voice" },
+  snore: { ...fx("snore", 0.7), durationMs: 10000, describe: "Someone falls asleep or snores.", family: "voice" },
+  burp: { ...fx("burp", 0.8), durationMs: 10000, describe: "Someone burps.", family: "voice" },
+  breathing: { ...fx("breathing", 0.6), durationMs: 10000, describe: "Something breathes heavily or wheezes in the dark." },
+  door: { ...fx("door", 0.7), durationMs: 10000, describe: "A door opens or closes." },
+  doorSlam: { ...fx("doorSlam", 0.75), durationMs: 10000, describe: "A door slams or bangs shut." },
+  knock: { ...fx("knock", 0.75), durationMs: 10000, describe: "Someone knocks on a door." },
+  creak: { ...fx("creak", 0.7), durationMs: 10000, describe: "Something creaks \u2014 floorboards, a gate, a rope, a ship's timbers or a rickety bridge." },
+  stairs: { ...fx("stairs", 0.7), durationMs: 10000, describe: "Someone climbs, creeps or clatters up or down stairs." },
+  thud: { ...fx("thud", 0.8), durationMs: 10000, describe: "Something heavy falls, drops or lands with a thud." },
+  stepsWood: { ...fx("stepsWood", 0.7), durationMs: 10000, describe: "Someone walks across wooden floorboards, a deck or a bridge." },
+  stepsStone: { ...fx("stepsStone", 0.7), durationMs: 10000, describe: "Someone walks on stone \u2014 a castle, a cobbled street, a dungeon or a cave." },
+  stepsSand: { ...fx("stepsSand", 0.7), durationMs: 10000, describe: "Someone walks on sand or a beach." },
+  stepsWater: { ...fx("stepsWater", 0.7), durationMs: 10000, describe: "Someone splashes or wades through water, puddles or a stream." },
+  stepsMud: { ...fx("stepsMud", 0.7), durationMs: 10000, describe: "Someone squelches through mud or a bog." },
+  punch: { ...fx("punch", 0.8), durationMs: 10000, describe: "Someone is hit, punched, bonked or knocked over, or something thrown lands with a thump." },
+  swords: { ...fx("swords", 0.8), durationMs: 10000, describe: "Swords clash \u2014 a fight, duel or battle." },
+  swordDraw: { ...fx("swordDraw", 0.75), durationMs: 10000, describe: "Someone draws a sword or blade from its sheath." },
+  swish: { ...fx("swish", 0.7), durationMs: 10000, describe: "Something swishes or swings through the air \u2014 a sword, a stick, a whip or a tail." },
+  arrow: { ...fx("arrow", 0.75), durationMs: 10000, describe: "An arrow is shot from a bow, or thuds into a target." },
+  cannon: { ...fx("cannon", 0.85), durationMs: 10000, describe: "A cannon fires or booms." },
+  explosion: { ...fx("explosion", 0.85), durationMs: 10000, describe: "Something explodes, bursts or blows up." },
+  pistol: { ...fx("pistol", 0.75), durationMs: 10000, describe: "A pistol, musket or gun fires." },
+  trap: { ...fx("trap", 0.75), durationMs: 10000, describe: "A trap snaps shut, springs or is triggered." },
+  glassSmash: { ...fx("glassSmash", 0.75), durationMs: 10000, describe: "Glass, a window, a bottle or a plate smashes or breaks." },
+  glassClink: { ...fx("glassClink", 0.7), durationMs: 10000, describe: "Glasses clink \u2014 a toast, a drink poured, or cups knocked together." },
+  cork: { ...fx("cork", 0.7), durationMs: 10000, describe: "A cork or bottle pops open." },
+  chest: { ...fx("chest", 0.75), durationMs: 10000, describe: "A treasure chest, trunk or box is opened or shut." },
+  coins: { ...fx("coins", 0.8), durationMs: 10000, describe: "Coins jingle \u2014 treasure, gold, money or a reward." },
+  chains: { ...fx("chains", 0.8), durationMs: 10000, describe: "Chains rattle \u2014 a prisoner, a dungeon, shackles, armour or a ghost." },
+  bubbles: { ...fx("bubbles", 0.7), durationMs: 10000, describe: "Bubbles blub \u2014 a potion, a cauldron, something underwater or sinking." },
+  rope: { ...fx("rope", 0.7), durationMs: 10000, describe: "A rope is hauled, pulled tight or creaks \u2014 sails, a bucket from a well, climbing." },
+  splash: { ...fx("splash", 0.8), durationMs: 10000, describe: "Something or someone splashes or falls into water." },
+  churchBell: { ...fx("churchBell", 0.7), durationMs: 10000, describe: "A church bell, castle bell or big bell rings or tolls." },
+  spell: { ...fx("spell", 0.8), durationMs: 10000, describe: "Magic happens \u2014 a spell is cast, a wand is waved, a fairy sparkles." },
+  teleport: { ...fx("teleport", 0.8), durationMs: 10000, describe: "Someone or something vanishes, teleports, appears out of thin air or shrinks or grows by magic." },
+  curse: { ...fx("curse", 0.8), durationMs: 10000, describe: "A curse, hex or dark spell is cast by a witch, sorcerer or evil wizard." },
+  heal: { ...fx("heal", 0.8), durationMs: 10000, describe: "Someone is healed, blessed, or saved by good magic." },
+  freeze: { ...fx("freeze", 0.8), durationMs: 10000, describe: "Something freezes, turns to ice or is frozen by magic." },
+  zap: { ...fx("zap", 0.7), durationMs: 10000, describe: "Lightning, electricity or a magic bolt zaps someone." },
+  win: { ...fx("win", 0.7), durationMs: 10000, describe: "The heroes win, succeed, find the treasure or the story reaches a happy ending." },
+  fail: { ...fx("fail", 0.7), durationMs: 10000, describe: "A plan fails, someone loses, or something goes sadly wrong." },
 } as const satisfies Record<string, Accent>;
 
 /**
@@ -250,6 +331,9 @@ export function allSounds(): Sound[] {
   const out = new Map<string, Sound>();
   for (const g of Object.values(groups)) for (const m of Object.values(g.members)) out.set(m.id, m);
   for (const l of layers) out.set(l.id, l);
-  for (const a of Object.values(accents)) out.set(a.id, a);
+  for (const a of Object.values(accents) as Accent[]) {
+    out.set(a.id, a);
+    for (const f of a.variants ?? []) out.set(f, { id: f, file: f, volume: a.volume });
+  }
   return [...out.values()];
 }

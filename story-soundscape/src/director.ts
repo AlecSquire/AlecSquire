@@ -15,7 +15,7 @@
 
 import { choice, noul, score, type ChoiceQuestion, type NoulQuestion, type SystemOneRequest, type SystemOneResult } from "@typesafe-ai/sdk";
 import { readFileSync } from "node:fs";
-import { accents, groups, layers, outdoorIds, type Accent, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
+import { accents, fxLoudness, groups, layers, outdoorIds, type Accent, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Questions
@@ -166,7 +166,7 @@ const LOUDNESS_TARGET_LUFS = -26;
 /** One-shots sit a few dB above the beds so a roar or a door actually lands. */
 const ACCENT_TARGET_LUFS = -23;
 const weatherIds = new Set([...Object.values(groups.rain.members), ...Object.values(groups.wind.members)].map((m) => m.id));
-const lufs: Record<string, number> = JSON.parse(readFileSync(new URL("./loudness.json", import.meta.url), "utf8")).lufs;
+const lufs: Record<string, number> = { ...JSON.parse(readFileSync(new URL("./loudness.json", import.meta.url), "utf8")).lufs, ...fxLoudness };
 function levelMatch(file: string, target = LOUDNESS_TARGET_LUFS): number {
   const measured = lufs[file];
   if (measured === undefined) return 1;
@@ -337,7 +337,8 @@ export class Director {
         if (accentsOut.length >= 2 || now - (this.#lastAccentAt.get(cue.id) ?? 0) < ACCENT_COOLDOWN_MS) continue;
         this.#lastAccentAt.set(cue.id, now);
         if (cue.family) this.#lastFamilyAt.set(cue.family, now);
-        accentsOut.push({ id: cue.id, file: cue.file, gain: round(cue.volume * levelMatch(cue.file, ACCENT_TARGET_LUFS)), durationMs: cue.durationMs });
+        const file = cue.variants?.length ? cue.variants[Math.floor(Math.random() * cue.variants.length)]! : cue.file;
+        accentsOut.push({ id: cue.id, file, gain: round(cue.volume * levelMatch(file, ACCENT_TARGET_LUFS)), durationMs: cue.durationMs });
       }
     }
 

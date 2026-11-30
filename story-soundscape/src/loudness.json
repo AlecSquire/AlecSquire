@@ -68,22 +68,6 @@
   "urban/crowd.mp3": -34.2,
   "urban/fireworks.mp3": -18.5,
   "urban/highway.mp3": -23.0,
-  "urban/traffic.mp3": -32.8,
-  "cc0/bear.mp3": -17.7,
-  "cc0/burp.mp3": -11.2,
-  "cc0/chains.mp3": -12.0,
-  "cc0/coins.mp3": -26.2,
-  "cc0/creak.mp3": -21.2,
-  "cc0/door.mp3": -15.5,
-  "cc0/gasp.mp3": -19.3,
-  "cc0/giant.mp3": -17.8,
-  "cc0/laugh.mp3": -15.7,
-  "cc0/monster.mp3": -15.4,
-  "cc0/punch.mp3": -18.3,
-  "cc0/scream.mp3": -10.9,
-  "cc0/snore.mp3": -25.7,
-  "cc0/spell.mp3": -15.2,
-  "cc0/splash.mp3": -26.4,
-  "cc0/swords.mp3": -21.5
+  "urban/traffic.mp3": -32.8
  }
 }
