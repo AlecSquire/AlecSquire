@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const ui = {
   start: $("#start"), status: $("#status"), heard: $("#heard"), interim: $("#interim"),
   layers: $("#layers"), insight: $("#insight"), volume: $("#volume"), speaker: $("#speaker"),
-  form: $("#type"), text: $("#text"), reset: $("#reset"), error: $("#error"),
+  form: $("#type"), test: $("#test"), text: $("#text"), reset: $("#reset"), error: $("#error"),
 };
 
 let mixer;
@@ -83,6 +83,7 @@ ui.start.onclick = async () => {
 
 // --- Controls ---------------------------------------------------------------------------------
 
+ui.test.onclick = () => { mixer ??= new Mixer(); mixer.setVolume(Number(ui.volume.value)); mixer.testTone(); };
 ui.volume.oninput = () => mixer?.setVolume(Number(ui.volume.value));
 ui.speaker.onchange = () => mixer?.setEnabled(ui.speaker.checked);
 ui.reset.onclick = () => { send({ type: "reset" }); ui.heard.replaceChildren(); ui.insight.replaceChildren(); };

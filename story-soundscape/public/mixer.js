@@ -21,7 +21,28 @@ export class Mixer {
     this.enabled = true;
   }
 
-  resume() { return this.ctx.resume(); }
+  /**
+   * Call from a tap/click. Besides resuming the AudioContext this works around two iOS habits:
+   *  - Web Audio obeys the ring/silent switch. A looping silent <audio> element moves Safari into
+   *    the "playback" audio session, which ignores the switch, like a video would.
+   *  - Starting the mic can suspend or "interrupt" the context; resume it whenever that happens.
+   */
+  resume() {
+    if (!this.keepAlive) {
+      this.keepAlive = new Audio(silentWav());
+      this.keepAlive.loop = true;
+      this.keepAlive.setAttribute("playsinline", "");
+      this.keepAlive.play().catch(() => {});
+      this.ctx.onstatechange = () => { if (this.ctx.state !== "running") this.ctx.resume().catch(() => {}); };
+    }
+    return this.ctx.resume();
+  }
+
+  /** Play a couple of seconds of waves so you can check this device's speaker works. */
+  async testTone() {
+    await this.resume();
+    this.#accent({ file: "nature/waves.mp3", gain: 0.8, durationMs: 3000 });
+  }
 
   setVolume(v) {
     this.userVolume = v;
@@ -130,4 +151,16 @@ export class Mixer {
     src.start(t, offset, dur);
     src.onended = () => g.disconnect();
   }
+}
+
+/** A one-second silent WAV as a data URI. */
+function silentWav() {
+  const rate = 8000, n = rate, buf = new DataView(new ArrayBuffer(44 + n));
+  const str = (o, t) => [...t].forEach((c, i) => buf.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); buf.setUint32(4, 36 + n, true); str(8, "WAVEfmt "); buf.setUint32(16, 16, true);
+  buf.setUint16(20, 1, true); buf.setUint16(22, 1, true); buf.setUint32(24, rate, true); buf.setUint32(28, rate, true);
+  buf.setUint16(32, 1, true); buf.setUint16(34, 8, true); str(36, "data"); buf.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) buf.setUint8(44 + i, 128); // 8-bit silence is 128
+  let bin = ""; new Uint8Array(buf.buffer).forEach((b) => (bin += String.fromCharCode(b)));
+  return `data:audio/wav;base64,${btoa(bin)}`;
 }
