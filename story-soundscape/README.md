@@ -36,7 +36,7 @@ The server prints three addresses:
 
 - **Phone:** open the `https://<your-ip>:8443` address and accept the self-signed certificate warning once (browsers only allow the mic over HTTPS). Tap **Start listening** and read. Use Chrome on Android or Safari on iOS.
 - **Laptop:** `http://localhost:8080`. Every connected device plays the scene, so you can read into the phone and play the sound from the laptop. Untick "Play sound on this device" on whichever one shouldn't make noise.
-- **ESP32:** `ws://<your-ip>:8080/ws`. See [docs/esp32.md](docs/esp32.md).
+- **ESP32 box:** `ws://<your-ip>:8080/ws`. Firmware is in `firmware/`. Wiring, SD card and whisper.cpp setup are in [docs/esp32.md](docs/esp32.md).
 
 ### Try it without a phone
 
@@ -62,7 +62,9 @@ src/director.ts     builds the Jev questions, turns answers into a scene
 src/judges.ts       real Jev client and the offline mock
 src/server.ts       HTTP/HTTPS + WebSocket, narration chunking
 src/transcriber.ts  speech-to-text for raw audio from the ESP32 (local whisper.cpp)
+scripts/make-sd.ts  converts sounds to WAV for the box's SD card (`npm run sounds:sd`)
 public/             phone UI, plus a Web Audio mixer (looping layers, crossfades, limiter)
 docs/protocol.md    the WebSocket messages
-docs/esp32.md       plan for the hardware version
+firmware/           ESP32 box: mic streaming, Wi-Fi, SD-card WAV mixer (PlatformIO)
+docs/esp32.md       wiring, SD card, whisper.cpp, flashing
 ```

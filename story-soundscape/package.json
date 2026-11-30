@@ -12,7 +12,8 @@
     "start": "tsx src/server.ts",
     "mock": "tsx src/server.ts --mock",
     "try": "tsx scripts/try-director.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "sounds:sd": "tsx scripts/make-sd.ts"
   },
   "dependencies": {
     "@typesafe-ai/sdk": "^0.7.0",

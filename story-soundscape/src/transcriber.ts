@@ -14,7 +14,8 @@
 
 const SAMPLE_RATE = 16_000;
 const FRAME = 320; // 20 ms
-const SILENCE_RMS = 500;
+// The box hears its own speaker, so the gate may need raising: SILENCE_RMS=1200 npm start
+const SILENCE_RMS = Number(process.env.SILENCE_RMS ?? 500);
 const END_SILENCE_MS = 600;
 const MAX_UTTERANCE_MS = 12_000;
 const MIN_UTTERANCE_MS = 500;
