@@ -8,6 +8,7 @@
     "node": ">=22.15"
   },
   "scripts": {
+    "doctor": "tsx scripts/doctor.ts",
     "sounds": "tsx scripts/fetch-sounds.ts",
     "start": "tsx src/server.ts",
     "mock": "tsx src/server.ts --mock",

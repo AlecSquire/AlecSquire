@@ -8,8 +8,9 @@
 import { readFileSync } from "node:fs";
 import { Director } from "../src/director.ts";
 import { jevJudge, mockJudge } from "../src/judges.ts";
+import { loadEnv } from "../src/env.ts";
 
-try { process.loadEnvFile(new URL("../.env", import.meta.url)); } catch {}
+loadEnv();
 const mock = process.argv.includes("--mock");
 const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
 

@@ -31,3 +31,9 @@ input[type=range] { width: 100%; }
 form { display: flex; gap: 8px; }
 form input { flex: 1; min-width: 0; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid #2b2f38; background: var(--bg); color: var(--text); }
 #error { position: fixed; left: 16px; right: 16px; bottom: 16px; background: #5a2020; padding: 12px; border-radius: 10px; margin: 0; }
+#gate { position: fixed; inset: 0; z-index: 10; width: 100%; border-radius: 0; display: grid; place-content: center; gap: 8px;
+  background: var(--bg); color: var(--text); font-size: 1.5rem; text-align: center; }
+#gate span { font-size: 1rem; font-weight: 400; color: var(--muted); }
+#gate[hidden] { display: none; }
+#health { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+#health .problem { color: #f0b37e; margin-top: 4px; }

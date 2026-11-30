@@ -19,6 +19,24 @@ export class Mixer {
     this.buffers = new Map(); // file -> Promise<AudioBuffer>
     this.voices = new Map(); // id -> { gain, source, target, stopTimer }
     this.enabled = true;
+    /** Called with a message when something stops sound from playing (e.g. a file won't load). */
+    this.onError = () => {};
+  }
+
+  /** A short two-note chime made in code — proves the speaker works without any sound files. */
+  chime() {
+    const t = this.ctx.currentTime;
+    [660, 880].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t + i * 0.18);
+      g.gain.linearRampToValueAtTime(0.3, t + i * 0.18 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.5);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t + i * 0.18);
+      osc.stop(t + i * 0.18 + 0.55);
+    });
   }
 
   /**
@@ -38,10 +56,17 @@ export class Mixer {
     return this.ctx.resume();
   }
 
-  /** Play a couple of seconds of waves so you can check this device's speaker works. */
+  /** Chime (speaker check), then a few seconds of waves (sound-file check). Resolves to an error message or null. */
   async testTone() {
     await this.resume();
-    this.#accent({ file: "nature/waves.mp3", gain: 0.8, durationMs: 3000 });
+    this.chime();
+    try {
+      await this.buffer("nature/waves.mp3");
+    } catch (err) {
+      return `Speaker OK, but sound files won't load (${err.message}). Run "npm run sounds" on the computer, then restart npm start.`;
+    }
+    setTimeout(() => this.#accent({ file: "nature/waves.mp3", gain: 0.8, durationMs: 3000 }), 700);
+    return null;
   }
 
   setVolume(v) {
@@ -59,7 +84,10 @@ export class Mixer {
       const p = fetch(`/sounds/${file}`)
         .then((r) => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.arrayBuffer(); })
         .then((b) => this.ctx.decodeAudioData(b));
-      p.catch(() => this.buffers.delete(file)); // allow a retry next scene
+      p.catch((err) => {
+        this.buffers.delete(file); // allow a retry next scene
+        this.onError(`Couldn't load sound ${file} (${err.message}). Run "npm run sounds" on the computer.`);
+      });
       this.buffers.set(file, p);
     }
     return this.buffers.get(file);

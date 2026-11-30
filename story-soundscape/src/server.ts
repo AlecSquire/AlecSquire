@@ -19,15 +19,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, s
 import { createServer as createHttp, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createHttps } from "node:https";
 import { networkInterfaces } from "node:os";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { generate } from "selfsigned";
 import { Director, type Scene } from "./director.ts";
 import { jevJudge, mockJudge } from "./judges.ts";
+import { allSounds } from "./catalog.ts";
+import { loadEnv, ROOT } from "./env.ts";
+
+loadEnv();
 import { WhisperTranscriber } from "./transcriber.ts";
 
-const ROOT = resolve(import.meta.dirname, "..");
-try { process.loadEnvFile(join(ROOT, ".env")); } catch {}
 const HTTP_PORT = Number(process.env.PORT ?? 8080);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 8443);
 const MOCK = process.argv.includes("--mock");
@@ -36,7 +38,10 @@ if (!MOCK && !process.env.TYPESAFE_API_KEY) {
   console.error("TYPESAFE_API_KEY is not set. Put it in .env (see .env.example), or run `npm run mock` to test without Jev.");
   process.exit(1);
 }
-if (!existsSync(join(ROOT, "sounds"))) console.warn("⚠  ./sounds is missing — run `npm run sounds` first.");
+{
+  const missing = allSounds().filter((s) => !existsSync(join(ROOT, "sounds", s.file))).length;
+  if (missing) console.warn(`⚠  ${missing} sound files are missing — run \`npm run sounds\`, then restart.`);
+}
 
 const director = new Director(MOCK ? mockJudge : jevJudge());
 if (MOCK) console.warn("⚠  MOCK MODE: a keyword matcher is choosing sounds, not Jev.");
@@ -51,11 +56,14 @@ let pending = "";
 let idleTimer: NodeJS.Timeout | undefined;
 let inFlight = false;
 let lastScene: Scene | undefined;
+let lastError: string | null = null;
+let lastJevMs: number | null = null;
 
 function addNarration(text: string) {
   text = text.trim();
   if (!text) return;
   pending = `${pending} ${text}`.trim();
+  console.log(`heard: ${text}`);
   broadcast({ type: "heard", text });
   clearTimeout(idleTimer);
   const words = pending.split(/\s+/).length;
@@ -70,11 +78,14 @@ async function flush() {
   inFlight = true;
   try {
     lastScene = await director.update(passage);
+    lastError = null;
     const { insight } = lastScene;
+    lastJevMs = insight.latencyMs;
     console.log(`[jev ${insight.latencyMs}ms] ${insight.picks.map((p) => `${p.question}=${p.answer}(${p.p.toFixed(2)})`).join(" ")}`);
     broadcast(lastScene);
   } catch (err) {
     console.error("director failed:", err);
+    lastError = err instanceof Error ? err.message : String(err);
     broadcast({ type: "error", message: err instanceof Error ? err.message : String(err) });
   } finally {
     inFlight = false;
@@ -136,13 +147,24 @@ const TYPES: Record<string, string> = {
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".json": "application/json", ".svg": "image/svg+xml",
 };
 
+const expectedSounds = allSounds();
+function status() {
+  const present = expectedSounds.filter((s) => existsSync(join(ROOT, "sounds", s.file))).length;
+  return { mock: MOCK, sounds: { expected: expectedSounds.length, present }, clients: clients.size, lastError, lastJevMs };
+}
+
 function serveStatic(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://x");
+  if (url.pathname === "/api/status") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(status()));
+    return;
+  }
   let path = decodeURIComponent(url.pathname);
   if (path === "/") path = "/index.html";
   const base = path.startsWith("/sounds/") ? ROOT : join(ROOT, "public");
   const file = normalize(join(base, path));
   if (!file.startsWith(base) || !existsSync(file) || !statSync(file).isFile()) {
+    if (path.startsWith("/sounds/")) console.warn(`missing sound file: ${path} — run \`npm run sounds\``);
     res.writeHead(404).end("not found");
     return;
   }
