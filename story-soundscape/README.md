@@ -3,7 +3,7 @@
 Read a story aloud, and matching ambient sound plays underneath it: waves, rain, a tavern, a crackling fire, thunder when the thunder comes. **Jev** from TypeSafe decides what should be playing. It runs on your own machine: your phone is the mic and speaker for now, and an ESP32 will take over later.
 
 ```
-phone (speech-to-text in the browser) ──text──▶ local server ──▶ Jev: 26 typed questions, one call
+phone (speech-to-text in the browser) ──text──▶ local server ──▶ Jev: 27 typed questions, one call
                                                      │
 every connected device ◀── scene: target gains + one-shot accents ◀──┘
 ```
@@ -19,6 +19,7 @@ Jev answers typed questions and returns **probabilities**, not prose. That suits
 | `choice` | accent: a one-off event in the newest passage | Plays once (thunder, wolf, footsteps…) if confidence ≥ 0.55 |
 | `score` | intensity, 0 (calm) to 4 (chaotic) | Nudges the master level |
 | `noul` | did the scene move? | Fast 2.5 s crossfade on a scene change, slow 6 s drift otherwise |
+| `noul` | are they indoors? | Outdoor sounds turned down and muffled |
 
 There is no prompt to tune and nothing to parse. All the questions are generated from `src/catalog.ts`, so adding a sound means adding one entry with a plain-English description.
 
@@ -47,11 +48,18 @@ npm run try -- mystory.txt   # your own text, one passage per line
 
 `npm run mock` and `npm run try -- --mock` swap Jev for a crude keyword matcher, so you can test the audio and UI without a key. Its sound choices are deliberately poor. It only exercises the plumbing.
 
+## How the mix stays clean
+
+- **One sound per group.** Place, rain, wind and water each play only Jev's top pick. A group switches only when another option is at least 15 points more likely, or when the scene changes.
+- **At most 4 layers**, sharing a loudness budget: the more layers playing, the quieter each one.
+- **Level-matched.** The recordings differ by about 30 dB, so `src/loudness.json` (measured once with ffmpeg) brings them to a common loudness. Then `volume` in the catalog sets the mix (bed vs detail).
+- **Indoors.** A Jev `noul` asks whether the characters are inside. If they are, outdoor sounds drop to about 35% and are muffled.
+- **Weather moves fast; settings drift.** Rain and wind react almost immediately; everything else glides over about 6 s, or 2.5 s on a scene change.
+
 ## Tuning
 
-- **Sounds:** `src/catalog.ts`. Each entry has a `volume` and a `describe` (what Jev reads).
-- **How eagerly sounds come in:** `shape()` thresholds in `src/director.ts`. A group member fades in from 15% probability and reaches full at 70%. A layer fades in from 35% and reaches full at 85%.
-- **Smoothing:** in `src/director.ts`, `alpha` (how far each update moves towards the new picture) and `MAX_LAYERS` (6).
+- **Sounds:** `src/catalog.ts`. Each entry has a `volume` (mix intent) and a `describe` (what Jev reads).
+- **Mix rules:** constants at the top of the director section in `src/director.ts`: `MAX_LAYERS`, `LOUDNESS_BUDGET`, `SWITCH_MARGIN`, `INDOOR_OUTDOOR_LEVEL`, and `shape()` thresholds for how eagerly sounds come in.
 - **How much narration per Jev call:** `MIN_WORDS` and `IDLE_FLUSH_MS` in `src/server.ts`.
 
 ## Files

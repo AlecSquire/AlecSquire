@@ -14,7 +14,8 @@
  */
 
 import { choice, noul, score, type ChoiceQuestion, type NoulQuestion, type SystemOneRequest, type SystemOneResult } from "@typesafe-ai/sdk";
-import { accents, groups, layers, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
+import { readFileSync } from "node:fs";
+import { accents, groups, layers, outdoorIds, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Questions
@@ -66,6 +67,9 @@ export const questions = {
   sceneShift: noul(
     "Does the NEWEST passage move the story to a different place or a different time compared to the story so far?",
   ),
+  indoors: noul(
+    "At the END of the newest passage, is the point-of-view character indoors — inside a building, room, cave, tent or vehicle cabin?",
+  ),
 };
 
 export type Questions = typeof questions;
@@ -81,8 +85,10 @@ export type Judge = (request: SystemOneRequest<Questions>) => Promise<SystemOneR
 export interface LayerTarget {
   id: string;
   file: string;
-  /** Target volume 0..1. Anything a client is playing that isn't listed should fade to 0. */
+  /** Target volume (already level-matched). Anything a client is playing that isn't listed should fade to 0. */
   gain: number;
+  /** An outdoor sound heard from indoors: clients that can should low-pass it (sound through walls). */
+  muffled?: boolean;
 }
 
 export interface AccentCue {
@@ -112,6 +118,7 @@ export interface Insight {
   picks: { question: string; answer: string; p: number }[];
   intensity: number;
   sceneShift: number;
+  indoors: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -122,7 +129,24 @@ const STORY_CONTEXT_CHARS = 1500;
 const ACCENT_MIN_CONFIDENCE = 0.55;
 const ACCENT_COOLDOWN_MS = 12_000;
 /** More than this many loops turns to mush (and an ESP32 can only mix a handful). */
-const MAX_LAYERS = 6;
+const MAX_LAYERS = 4;
+/** If the layers' combined loudness would exceed this, all of them are scaled down together. */
+const LOUDNESS_BUDGET = 1.3;
+/** A group only switches to a different sound if the new one is this much more likely. */
+const SWITCH_MARGIN = 0.15;
+/** How loud outdoor sounds are when the characters are indoors. */
+const INDOOR_OUTDOOR_LEVEL = 0.35;
+
+// Level-matching: the recordings differ by ~30 dB, so bring each to a common loudness first and
+// let the catalog's `volume` express the mix intent (bed vs detail) rather than fix the files.
+const LOUDNESS_TARGET_LUFS = -26;
+const weatherIds = new Set([...Object.values(groups.rain.members), ...Object.values(groups.wind.members)].map((m) => m.id));
+const lufs: Record<string, number> = JSON.parse(readFileSync(new URL("./loudness.json", import.meta.url), "utf8")).lufs;
+function levelMatch(file: string): number {
+  const measured = lufs[file];
+  if (measured === undefined) return 1;
+  return Math.min(5, Math.max(0.15, 10 ** ((LOUDNESS_TARGET_LUFS - measured) / 20)));
+}
 
 /** Map a probability onto a volume: ignore weak hunches, reach full volume well before certainty. */
 const shape = (p: number, floor: number, full: number) => Math.min(1, Math.max(0, (p - floor) / (full - floor)));
@@ -133,6 +157,8 @@ export class Director {
   /** Smoothed gain per sound id (before per-sound volume). */
   #presence = new Map<string, number>();
   #lastAccentAt = new Map<string, number>();
+  /** The one sound currently chosen in each exclusive group ("none" for silence). */
+  #groupPick = new Map<GroupKey, string>();
 
   constructor(private readonly judge: Judge) {}
 
@@ -140,6 +166,7 @@ export class Director {
     this.#story = "";
     this.#presence.clear();
     this.#lastAccentAt.clear();
+    this.#groupPick.clear();
   }
 
   async update(passage: string): Promise<Scene> {
@@ -176,31 +203,54 @@ export class Director {
     const targets = new Map<Sound, number>();
     const picks: Insight["picks"] = [];
 
+    // Exclusive groups: one sound each. Stick with the current pick unless another option is
+    // clearly ahead (or the scene changed), so the mix doesn't flip-flop between close calls.
     for (const key of Object.keys(groups) as GroupKey[]) {
       const g: Group = groups[key];
       const a = answers[key];
-      picks.push({ question: key, answer: a.choice, p: a.confidence });
-      for (const [label, member] of Object.entries(g.members)) {
-        const p = (a.probabilities as Record<string, number>)[label] ?? 0;
-        targets.set(member, shape(p, 0.15, 0.7));
-      }
+      const probs = a.probabilities as Record<string, number>;
+      const current = this.#groupPick.get(key) ?? "none";
+      const best = a.choice;
+      const pick = best !== current && (sceneShift > 0.6 || (probs[best] ?? 0) - (probs[current] ?? 0) > SWITCH_MARGIN) ? best : current;
+      this.#groupPick.set(key, pick);
+      picks.push({ question: key, answer: pick, p: probs[pick] ?? 0 });
+      for (const [label, member] of Object.entries(g.members)) targets.set(member, label === pick ? shape(probs[pick] ?? 0, 0.2, 0.6) : 0);
     }
 
     for (const l of layers) {
       const p = answers[`layer_${l.key}`].noul;
-      targets.set(l, shape(p, 0.35, 0.85));
+      targets.set(l, shape(p, 0.4, 0.85));
       if (p > 0.5) picks.push({ question: l.key, answer: "yes", p });
     }
 
-    const layersOut: LayerTarget[] = [];
+    const indoors = answers.indoors.noul;
+    if (indoors > 0.5) picks.push({ question: "indoors", answer: "yes", p: indoors });
+    const outdoorLevel = 1 - (1 - INDOOR_OUTDOOR_LEVEL) * shape(indoors, 0.4, 0.8);
+
+    // Smooth towards the targets, then weight by mix intent and indoor/outdoor.
+    const candidates: { sound: Sound; level: number; muffled: boolean }[] = [];
     for (const [sound, target] of targets) {
       const prev = this.#presence.get(sound.id) ?? 0;
-      let next = prev + alpha * (target - prev);
+      // Weather turns suddenly in stories ("the heavens opened"), so let it move faster.
+      const a = weatherIds.has(sound.id) ? Math.max(alpha, 0.85) : alpha;
+      let next = prev + a * (target - prev);
       if (next < 0.04) next = 0;
       this.#presence.set(sound.id, next);
-      if (next > 0) layersOut.push({ id: sound.id, file: sound.file, gain: round(next * sound.volume) });
+      if (next === 0) continue;
+      const outdoor = outdoorIds.has(sound.id);
+      candidates.push({ sound, level: next * sound.volume * (outdoor ? outdoorLevel : 1), muffled: outdoor && indoors > 0.6 });
     }
-    layersOut.sort((a, b) => b.gain - a.gain).splice(MAX_LAYERS);
+
+    // Keep the strongest few, and share a loudness budget so more layers means quieter layers.
+    candidates.sort((a, b) => b.level - a.level).splice(MAX_LAYERS);
+    const total = candidates.reduce((sum, c) => sum + c.level, 0);
+    const scale = total > LOUDNESS_BUDGET ? LOUDNESS_BUDGET / total : 1;
+    const layersOut: LayerTarget[] = candidates.map(({ sound, level, muffled }) => ({
+      id: sound.id,
+      file: sound.file,
+      gain: round(level * scale * levelMatch(sound.file)),
+      ...(muffled ? { muffled: true } : {}),
+    }));
 
     const accentsOut: AccentCue[] = [];
     const accent = answers.accent;
@@ -211,7 +261,7 @@ export class Director {
       const last = this.#lastAccentAt.get(cue.id) ?? 0;
       if (accent.confidence >= ACCENT_MIN_CONFIDENCE && now - last > ACCENT_COOLDOWN_MS) {
         this.#lastAccentAt.set(cue.id, now);
-        accentsOut.push({ id: cue.id, file: cue.file, gain: cue.volume, durationMs: cue.durationMs });
+        accentsOut.push({ id: cue.id, file: cue.file, gain: round(cue.volume * levelMatch(cue.file)), durationMs: cue.durationMs });
       }
     }
 
@@ -223,7 +273,7 @@ export class Director {
       master: round(0.7 + 0.075 * intensity),
       layers: layersOut,
       accents: accentsOut,
-      insight: { passage, latencyMs, model, picks, intensity: round(intensity), sceneShift: round(sceneShift) },
+      insight: { passage, latencyMs, model, picks, intensity: round(intensity), sceneShift: round(sceneShift), indoors: round(indoors) },
     };
   }
 }

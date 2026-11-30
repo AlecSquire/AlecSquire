@@ -20,7 +20,8 @@ Connect to `/ws` (`ws://` on port 8080, or `wss://` on 8443). Every client recei
   "seq": 12,
   "fadeMs": 6000,
   "master": 0.85,
-  "layers":  [{ "id": "rain/heavy-rain", "file": "rain/heavy-rain.mp3", "gain": 0.52 }],
+  "layers":  [{ "id": "rain/heavy-rain", "file": "rain/heavy-rain.mp3", "gain": 0.52 },
+              { "id": "nature/waves", "file": "nature/waves.mp3", "gain": 0.4, "muffled": true }],
   "accents": [{ "id": "rain/thunder", "file": "rain/thunder.mp3", "gain": 0.9, "durationMs": 9000 }],
   "insight": { "...": "for display only" }
 }
@@ -33,7 +34,9 @@ How to render it:
 3. Fade to 0 over `fadeMs`, then stop, any loop that is playing but isn't listed.
 4. Play each entry in `accents` once: a quick fade-in, hold, then fade out by `durationMs`.
 
-`layers` always holds the full target state, never a diff, so a client that joins late or misses a message catches up on the next scene. At most 6 layers are listed. Files are served at `/sounds/<file>`.
+`gain` is already level-matched, so it can be above 1 for quiet recordings. `muffled: true` marks an outdoor sound heard from indoors: low-pass it if you can (the browser does at 700 Hz), otherwise just play it at the given gain.
+
+`layers` always holds the full target state, never a diff, so a client that joins late or misses a message catches up on the next scene. At most 4 layers are listed. Files are served at `/sounds/<file>`.
 
 ### Other messages
 

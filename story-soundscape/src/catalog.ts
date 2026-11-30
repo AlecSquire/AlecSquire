@@ -85,8 +85,8 @@ export const groups = {
       village: { ...s("places", "night-village", 0.6), describe: "A quiet village or farmstead at night." },
       train: { ...s("transport", "inside-a-train", 0.6), describe: "Riding inside a train or carriage on rails." },
       airplane: { ...s("transport", "airplane", 0.55), describe: "Flying inside an airplane." },
-      sailboat: { ...s("transport", "sailboat", 0.6), describe: "Aboard a sailing ship or boat at sea." },
-      rowboat: { ...s("transport", "rowing-boat", 0.6), describe: "In a small rowing boat on water." },
+      sailboat: { ...s("transport", "sailboat", 0.5), describe: "Aboard a sailing ship or boat at sea." },
+      rowboat: { ...s("transport", "rowing-boat", 0.5), describe: "In a small rowing boat on water." },
       submarine: { ...s("transport", "submarine", 0.6), describe: "Inside a submarine or deep underwater vessel." },
       underwater: { ...s("places", "underwater", 0.6), describe: "Swimming or sinking underwater." },
       jungle: { ...s("nature", "jungle", 0.6), describe: "A jungle or tropical rainforest." },
@@ -99,7 +99,7 @@ export const groups = {
     none: "It is not raining there (or the character is somewhere rain can't be heard).",
     members: {
       light: { ...s("rain", "light-rain", 0.7), describe: "Light rain, drizzle or a gentle shower outdoors." },
-      heavy: { ...s("rain", "heavy-rain", 0.75), describe: "Heavy, pouring, lashing rain outdoors." },
+      heavy: { ...s("rain", "heavy-rain", 0.9), describe: "Heavy, pouring, lashing rain outdoors." },
       window: { ...s("rain", "rain-on-window", 0.7), describe: "Rain heard from indoors, against windows or a roof." },
       leaves: { ...s("rain", "rain-on-leaves", 0.7), describe: "Rain falling on trees and leaves in a forest." },
       tent: { ...s("rain", "rain-on-tent", 0.7), describe: "Rain drumming on a tent or canvas shelter." },
@@ -115,7 +115,7 @@ export const groups = {
     members: {
       breeze: { ...s("nature", "wind", 0.55), describe: "A steady breeze or moderate wind in open country." },
       trees: { ...s("nature", "wind-in-trees", 0.6), describe: "Wind rustling through trees and branches." },
-      howling: { ...s("nature", "howling-wind", 0.6), describe: "A howling gale, blizzard, storm wind or mountain wind." },
+      howling: { ...s("nature", "howling-wind", 0.75), describe: "A howling gale, blizzard, storm wind or mountain wind." },
     },
   },
   water: {
@@ -187,6 +187,19 @@ export const accents = {
   morse: { ...s("things", "morse-code", 0.5), durationMs: 5000, describe: "A telegraph or morse code signal taps out." },
   siren: { ...s("urban", "ambulance-siren", 0.5), durationMs: 7000, describe: "A siren wails as an emergency vehicle passes." },
 } as const satisfies Record<string, Accent>;
+
+/**
+ * Sounds you'd only hear outside. When Jev thinks the characters are indoors these are turned
+ * down and muffled, as if heard through walls. (Rain on a window/tent/roof is already indoors.)
+ */
+export const outdoorIds = new Set([
+  "nature/waves", "nature/river", "nature/waterfall", "nature/wind", "nature/wind-in-trees", "nature/howling-wind",
+  "nature/jungle", "rain/light-rain", "rain/heavy-rain", "rain/rain-on-leaves", "rain/rain-on-umbrella",
+  "animals/birds", "animals/crickets", "animals/frog", "animals/owl", "animals/seagulls", "animals/crows",
+  "animals/chickens", "animals/cows", "animals/sheep", "animals/beehive", "things/wind-chimes",
+  "urban/traffic", "urban/ambulance-siren", "urban/busy-street", "urban/highway", "urban/crowd",
+  "places/construction-site", "places/night-village",
+]);
 
 export type GroupKey = keyof typeof groups;
 export type AccentKey = keyof typeof accents;

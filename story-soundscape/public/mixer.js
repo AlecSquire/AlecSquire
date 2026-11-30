@@ -109,6 +109,8 @@ export class Mixer {
       voice.target = layer.gain;
       voice.tau = tau;
       if (voice.source) this.#glide(voice);
+      // Outdoor sound heard from indoors: roll off the highs, like hearing it through a wall.
+      voice.filter.frequency.setTargetAtTime(layer.muffled ? 700 : 20000, now, tau);
     }
     for (const [id, voice] of this.voices) {
       if (wanted.has(id)) continue;
@@ -136,15 +138,18 @@ export class Mixer {
   #startLoop(layer) {
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.master);
-    const voice = { gain, source: null, target: layer.gain, tau: 1, stopTimer: undefined };
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = layer.muffled ? 700 : 20000;
+    filter.connect(gain).connect(this.master);
+    const voice = { gain, filter, source: null, target: layer.gain, tau: 1, stopTimer: undefined };
     this.voices.set(layer.id, voice);
     this.buffer(layer.file).then((buf) => {
       if (this.voices.get(layer.id) !== voice) return; // stopped before it loaded
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      src.connect(gain);
+      src.connect(filter);
       src.start(0, Math.random() * buf.duration); // random offset so repeats don't sound identical
       voice.source = src;
       this.#glide(voice);
@@ -157,6 +162,7 @@ export class Mixer {
     if (!voice || voice.target > 0) return;
     try { voice.source?.stop(); } catch {}
     voice.gain.disconnect();
+    voice.filter.disconnect();
     this.voices.delete(id);
   }
 
