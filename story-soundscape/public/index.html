@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <title>Story Soundscape</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Story Soundscape</h1>
+      <span id="status">Connecting…</span>
+    </header>
+
+    <button id="start">Start listening</button>
+
+    <section>
+      <h2>Heard</h2>
+      <div id="heard"></div>
+      <p id="interim"></p>
+    </section>
+
+    <section>
+      <h2>Playing</h2>
+      <ul id="layers"></ul>
+    </section>
+
+    <section>
+      <h2>Jev's read</h2>
+      <div id="insight"></div>
+    </section>
+
+    <section class="controls">
+      <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label class="check"><input id="speaker" type="checkbox" checked> Play sound on this device</label>
+      <form id="type">
+        <input id="text" placeholder="Or type a line of the story…" autocomplete="off">
+        <button>Send</button>
+      </form>
+      <button id="reset" class="ghost">New story</button>
+    </section>
+
+    <p id="error" hidden></p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

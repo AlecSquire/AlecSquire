@@ -1,0 +1,28 @@
+{
+  "name": "story-soundscape",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Live sound effects for stories read aloud, directed by TypeSafe's Jev.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "sounds": "tsx scripts/fetch-sounds.ts",
+    "start": "tsx src/server.ts",
+    "mock": "tsx src/server.ts --mock",
+    "try": "tsx scripts/try-director.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@typesafe-ai/sdk": "^0.7.0",
+    "selfsigned": "^5.5.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

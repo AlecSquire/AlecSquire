@@ -1,0 +1,68 @@
+# Story Soundscape
+
+Read a story aloud, and matching ambient sound plays underneath it: waves, rain, a tavern, a crackling fire, thunder when the thunder comes. **Jev** from TypeSafe decides what should be playing. It runs on your own machine: your phone is the mic and speaker for now, and an ESP32 will take over later.
+
+```
+phone (speech-to-text in the browser) ──text──▶ local server ──▶ Jev: 26 typed questions, one call
+                                                     │
+every connected device ◀── scene: target gains + one-shot accents ◀──┘
+```
+
+## Why Jev fits
+
+Jev answers typed questions and returns **probabilities**, not prose. That suits a mixer well:
+
+| Question type | Used for | How the answer is used |
+|---|---|---|
+| `choice` | place, rain, wind, water (one option per group) | Each option's probability sets its crossfade weight. If Jev says 60% heavy rain and 40% light rain, both play, blended. |
+| `noul` | 19 independent layers (fire, birds, crickets, gulls…) | The yes-probability becomes the volume. Uncertain means quiet. |
+| `choice` | accent: a one-off event in the newest passage | Plays once (thunder, wolf, footsteps…) if confidence ≥ 0.55 |
+| `score` | intensity, 0 (calm) to 4 (chaotic) | Nudges the master level |
+| `noul` | did the scene move? | Fast 2.5 s crossfade on a scene change, slow 6 s drift otherwise |
+
+There is no prompt to tune and nothing to parse. All the questions are generated from `src/catalog.ts`, so adding a sound means adding one entry with a plain-English description.
+
+## Setup
+
+```sh
+cd story-soundscape
+npm install
+npm run sounds          # downloads ~87 MB of ambience from Moodist (CC0 / Pixabay licence)
+cp .env.example .env    # add your TYPESAFE_API_KEY
+npm start
+```
+
+The server prints three addresses:
+
+- **Phone:** open the `https://<your-ip>:8443` address and accept the self-signed certificate warning once (browsers only allow the mic over HTTPS). Tap **Start listening** and read. Use Chrome on Android or Safari on iOS.
+- **Laptop:** `http://localhost:8080`. Every connected device plays the scene, so you can read into the phone and play the sound from the laptop. Untick "Play sound on this device" on whichever one shouldn't make noise.
+- **ESP32:** `ws://<your-ip>:8080/ws`. See [docs/esp32.md](docs/esp32.md).
+
+### Try it without a phone
+
+```sh
+npm run try                  # runs a sample story through Jev and prints each decision
+npm run try -- mystory.txt   # your own text, one passage per line
+```
+
+`npm run mock` and `npm run try -- --mock` swap Jev for a crude keyword matcher, so you can test the audio and UI without a key. Its sound choices are deliberately poor. It only exercises the plumbing.
+
+## Tuning
+
+- **Sounds:** `src/catalog.ts`. Each entry has a `volume` and a `describe` (what Jev reads).
+- **How eagerly sounds come in:** `shape()` thresholds in `src/director.ts`. A group member fades in from 15% probability and reaches full at 70%. A layer fades in from 35% and reaches full at 85%.
+- **Smoothing:** in `src/director.ts`, `alpha` (how far each update moves towards the new picture) and `MAX_LAYERS` (6).
+- **How much narration per Jev call:** `MIN_WORDS` and `IDLE_FLUSH_MS` in `src/server.ts`.
+
+## Files
+
+```
+src/catalog.ts      every sound, how it's grouped, and what Jev is told about it
+src/director.ts     builds the Jev questions, turns answers into a scene
+src/judges.ts       real Jev client and the offline mock
+src/server.ts       HTTP/HTTPS + WebSocket, narration chunking
+src/transcriber.ts  speech-to-text for raw audio from the ESP32 (local whisper.cpp)
+public/             phone UI, plus a Web Audio mixer (looping layers, crossfades, limiter)
+docs/protocol.md    the WebSocket messages
+docs/esp32.md       plan for the hardware version
+```
