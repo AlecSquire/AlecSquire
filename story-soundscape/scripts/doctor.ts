@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { noul, TypeSafeClient } from "@typesafe-ai/sdk";
-import { allSounds } from "../src/catalog.ts";
+import { allSounds, soundPath } from "../src/catalog.ts";
 import { ENV_FILE, loadEnv, ROOT } from "../src/env.ts";
 
 let failures = 0;
@@ -26,7 +26,7 @@ else bad("dependencies not installed", "Run: npm install");
 
 // Sounds
 const sounds = allSounds();
-const missing = sounds.filter((s) => !existsSync(join(ROOT, "sounds", s.file)));
+const missing = sounds.filter((s) => !existsSync(soundPath(ROOT, s.file)));
 if (!missing.length) ok(`all ${sounds.length} sound files present`);
 else bad(`${missing.length} of ${sounds.length} sound files missing (e.g. sounds/${missing[0]!.file})`, "Run: npm run sounds");
 

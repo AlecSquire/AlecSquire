@@ -10,7 +10,7 @@
  *  - "layer":  independent ambience that's either present or not (birds, a campfire). Asked as a
  *              Jev `noul` question; the yes-probability becomes the layer's volume.
  *  - "accent": a momentary event (thunder clap, wolf howl, footsteps). Asked as one Jev `choice`
- *              about the newest passage only; played once for a few seconds, then faded out.
+ *              about the latest lines only; played once for a few seconds, then faded out.
  *
  * The `describe` text is what Jev reads, so write it as "what would you hear" rather than as a
  * filename.
@@ -45,7 +45,7 @@ export interface Layer extends Sound {
   readonly yes: string;
   /**
    * "scene":  part of the place — stays while the story stays there (a fire, birdsong, traffic).
-   * "moment": something happening — needs a mention in the newest passage, and expires on its own
+   * "moment": something happening — needs a mention in the latest lines, and expires on its own
    *           (`MOMENT_MAX_MS` in the director) unless the story mentions it again.
    */
   readonly lifetime: "scene" | "moment";
@@ -53,8 +53,22 @@ export interface Layer extends Sound {
 
 export interface Accent extends Sound {
   readonly describe: string;
+  /**
+   * Accents in the same family don't stack: only the most likely plays, then the family rests
+   * briefly. "creature": a bear shouldn't also get a monster roar. "voice": people noises, which
+   * are also asked strictly — a character must actually do it, not just be in a gasp-worthy moment.
+   */
+  readonly family?: "creature" | "voice";
   /** How long to let it play, in ms. */
   readonly durationMs: number;
+}
+
+/** A one-shot from ./sfx (CC0, committed to the repo — see sfx/LICENSE.md). Served at /sounds/cc0/. */
+const fx = (name: string, volume = 0.8) => ({ id: `cc0/${name}`, file: `cc0/${name}.mp3`, volume });
+
+/** Where a catalog file lives on disk: Moodist downloads in ./sounds, committed one-shots in ./sfx. */
+export function soundPath(root: string, file: string): string {
+  return file.startsWith("cc0/") ? `${root}/sfx/${file.slice(4)}` : `${root}/sounds/${file}`;
 }
 
 const s = (category: string, name: string, volume = 0.8) => ({
@@ -72,7 +86,7 @@ export const groups = {
     kind: "group",
     key: "place",
     question:
-      "Where is the point-of-view character at the END of the newest passage? Pick the setting whose background sound fits best.",
+      "Where is the point-of-view character at the END of the latest lines? Pick the setting whose background sound fits best.",
     none: "Open outdoors in nature, or the setting is unclear, or it is a quiet indoor room with no distinctive background sound.",
     members: {
       cafe: { ...s("places", "cafe", 0.55), describe: "A cafe or coffee shop with quiet chatter and cups." },
@@ -101,7 +115,7 @@ export const groups = {
   rain: {
     kind: "group",
     key: "rain",
-    question: "What is the rain like where the character is at the END of the newest passage?",
+    question: "What is the rain like where the character is at the END of the latest lines?",
     none: "It is not raining there (or the character is somewhere rain can't be heard).",
     members: {
       light: { ...s("rain", "light-rain", 0.7), describe: "Light rain, drizzle or a gentle shower outdoors." },
@@ -116,7 +130,7 @@ export const groups = {
   wind: {
     kind: "group",
     key: "wind",
-    question: "How windy is it where the character is at the END of the newest passage?",
+    question: "How windy is it where the character is at the END of the latest lines?",
     none: "Still air, no noticeable wind, or the character is indoors.",
     members: {
       breeze: { ...s("nature", "wind", 0.55), describe: "A steady breeze or moderate wind in open country." },
@@ -127,7 +141,7 @@ export const groups = {
   water: {
     kind: "group",
     key: "water",
-    question: "Which body of water can the character hear at the END of the newest passage?",
+    question: "Which body of water can the character hear at the END of the latest lines?",
     none: "No water nearby.",
     members: {
       waves: { ...s("nature", "waves", 0.75), describe: "Sea waves on a beach, shore or cliffs." },
@@ -148,8 +162,8 @@ const layer = <K extends string>(key: K, sound: Sound, yes: string, lifetime: La
   ...sound,
   question:
     lifetime === "scene"
-      ? `At the END of the newest passage, is this part of the place the character is in, so they'd hear it right now: ${yes}`
-      : `Does the NEWEST passage itself describe this sound happening now (not just earlier in the story): ${yes}`,
+      ? `At the END of the latest lines, is this part of the place the character is in, so they'd hear it right now: ${yes}`
+      : `Does the LATEST LINES itself describe this sound happening now (not just earlier in the story): ${yes}`,
   yes,
   lifetime,
 });
@@ -177,15 +191,15 @@ export const layers = [
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
-// Accents — momentary events in the newest passage
+// Accents — momentary events in the latest lines
 // ---------------------------------------------------------------------------------------------
 
 export const accents = {
-  thunder: { ...s("rain", "thunder", 0.9), durationMs: 9000, describe: "Thunder cracks, rumbles or lightning strikes." },
-  wolf: { ...s("animals", "wolf", 0.7), durationMs: 8000, describe: "A wolf howls, or wolves are heard." },
-  dog: { ...s("animals", "dog-barking", 0.6), durationMs: 5000, describe: "A dog barks, growls or yaps." },
-  horse: { ...s("animals", "horse-gallop", 0.7), durationMs: 7000, describe: "Horses gallop, ride up, or hoofbeats approach." },
-  whale: { ...s("animals", "whale", 0.6), durationMs: 10000, describe: "A whale sings or calls from the deep." },
+  thunder: { ...s("rain", "thunder", 0.9), durationMs: 9000, describe: "Thunder cracks or rumbles, or lightning strikes." },
+  wolf: { ...s("animals", "wolf", 0.7), durationMs: 8000, describe: "A wolf or pack of wolves appears, prowls, howls or attacks.", family: "creature" },
+  dog: { ...s("animals", "dog-barking", 0.6), durationMs: 5000, describe: "A dog appears, barks, growls or yaps.", family: "creature" },
+  horse: { ...s("animals", "horse-gallop", 0.7), durationMs: 7000, describe: "Horses appear, gallop or ride, or hoofbeats approach.", family: "creature" },
+  whale: { ...s("animals", "whale", 0.6), durationMs: 10000, describe: "A whale appears, sings or calls.", family: "creature" },
   woodpecker: { ...s("animals", "woodpecker", 0.5), durationMs: 5000, describe: "A woodpecker knocks on a tree." },
   stepsGravel: { ...s("nature", "walk-on-gravel", 0.7), durationMs: 6000, describe: "Someone walks or runs on gravel, a path, stones or a road." },
   stepsLeaves: { ...s("nature", "walk-on-leaves", 0.7), durationMs: 6000, describe: "Someone walks through leaves, undergrowth or a forest floor." },
@@ -196,6 +210,23 @@ export const accents = {
   radio: { ...s("things", "tuning-radio", 0.5), durationMs: 5000, describe: "A radio is switched on or tuned, crackling static." },
   morse: { ...s("things", "morse-code", 0.5), durationMs: 5000, describe: "A telegraph or morse code signal taps out." },
   siren: { ...s("urban", "ambulance-siren", 0.5), durationMs: 7000, describe: "A siren wails as an emergency vehicle passes." },
+  // Story one-shots (CC0). durationMs is a cap; these play to their natural end.
+  bear: { ...fx("bear", 0.9), durationMs: 10000, describe: "A bear appears, growls, roars or charges.", family: "creature" },
+  monster: { ...fx("monster", 0.9), durationMs: 10000, describe: "A monster, dragon, yeti or fearsome beast appears, roars or snarls.", family: "creature" },
+  giant: { ...fx("giant", 0.85), durationMs: 10000, describe: "A troll, ogre, giant or big lumbering creature grunts, grumbles or stomps about.", family: "creature" },
+  swords: { ...fx("swords", 0.8), durationMs: 10000, describe: "Swords clash or a blade is drawn — a fight, duel or battle." },
+  punch: { ...fx("punch", 0.8), durationMs: 10000, describe: "Someone is hit, punched, bonked or knocked over, or something thrown lands with a thud." },
+  door: { ...fx("door", 0.7), durationMs: 10000, describe: "A door opens, closes or slams." },
+  creak: { ...fx("creak", 0.7), durationMs: 10000, describe: "Something creaks — floorboards, a gate, a rope, a ship's timbers or a rickety bridge." },
+  splash: { ...fx("splash", 0.8), durationMs: 10000, describe: "Something or someone splashes or falls into water." },
+  snore: { ...fx("snore", 0.7), durationMs: 10000, describe: "Someone falls asleep or snores.", family: "voice" },
+  burp: { ...fx("burp", 0.8), durationMs: 10000, describe: "Someone burps.", family: "voice" },
+  scream: { ...fx("scream", 0.7), durationMs: 10000, describe: "Someone screams or shrieks in fright.", family: "voice" },
+  gasp: { ...fx("gasp", 0.7), durationMs: 10000, describe: "Someone gasps in surprise or shock.", family: "voice" },
+  laugh: { ...fx("laugh", 0.7), durationMs: 10000, describe: "Someone laughs, giggles or cackles.", family: "voice" },
+  spell: { ...fx("spell", 0.8), durationMs: 10000, describe: "Magic happens — a spell, a wand, a wizard, a fairy, or something appears or vanishes by magic." },
+  coins: { ...fx("coins", 0.8), durationMs: 10000, describe: "Coins jingle — treasure, gold, money or a reward." },
+  chains: { ...fx("chains", 0.8), durationMs: 10000, describe: "Chains rattle — a prisoner, a dungeon, shackles or a ghost." },
 } as const satisfies Record<string, Accent>;
 
 /**

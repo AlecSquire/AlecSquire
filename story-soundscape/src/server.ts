@@ -24,7 +24,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { generate } from "selfsigned";
 import { Director, type Scene } from "./director.ts";
 import { jevJudge, mockJudge } from "./judges.ts";
-import { allSounds } from "./catalog.ts";
+import { allSounds, soundPath } from "./catalog.ts";
 import { loadEnv, ROOT } from "./env.ts";
 
 loadEnv();
@@ -39,7 +39,7 @@ if (!MOCK && !process.env.TYPESAFE_API_KEY) {
   process.exit(1);
 }
 {
-  const missing = allSounds().filter((s) => !existsSync(join(ROOT, "sounds", s.file))).length;
+  const missing = allSounds().filter((s) => !existsSync(soundPath(ROOT, s.file))).length;
   if (missing) console.warn(`⚠  ${missing} sound files are missing — run \`npm run sounds\`, then restart.`);
 }
 
@@ -195,7 +195,7 @@ const TYPES: Record<string, string> = {
 
 const expectedSounds = allSounds();
 function status() {
-  const present = expectedSounds.filter((s) => existsSync(join(ROOT, "sounds", s.file))).length;
+  const present = expectedSounds.filter((s) => existsSync(soundPath(ROOT, s.file))).length;
   return { mock: MOCK, sounds: { expected: expectedSounds.length, present }, clients: clients.size, lastError, lastJevMs };
 }
 
@@ -207,8 +207,9 @@ function serveStatic(req: IncomingMessage, res: ServerResponse) {
   }
   let path = decodeURIComponent(url.pathname);
   if (path === "/") path = "/index.html";
-  const base = path.startsWith("/sounds/") ? ROOT : join(ROOT, "public");
-  const file = normalize(join(base, path));
+  const isCc0 = path.startsWith("/sounds/cc0/");
+  const base = isCc0 ? join(ROOT, "sfx") : path.startsWith("/sounds/") ? ROOT : join(ROOT, "public");
+  const file = normalize(join(base, isCc0 ? path.slice("/sounds/cc0/".length) : path));
   if (!file.startsWith(base) || !existsSync(file) || !statSync(file).isFile()) {
     if (path.startsWith("/sounds/")) console.warn(`missing sound file: ${path} — run \`npm run sounds\``);
     res.writeHead(404).end("not found");

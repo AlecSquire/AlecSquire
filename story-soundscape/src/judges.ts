@@ -39,13 +39,13 @@ function overlap(description: unknown, haystack: Set<string>): number {
 }
 
 export const mockJudge: Judge = async (request: SystemOneRequest<Questions>) => {
-  const state = request.state as { story_so_far: string; newest_passage: string };
-  const recent = new Set(words(state.newest_passage));
+  const state = request.state as { story_so_far: string; latest_lines: string };
+  const recent = new Set(words(state.latest_lines));
   const context = new Set([...recent, ...words(state.story_so_far.slice(-400))]);
   const answers: Record<string, unknown> = {};
 
   for (const [name, q] of Object.entries(request.questions) as [string, Question][]) {
-    const hay = name === "accent" ? recent : context;
+    const hay = name.startsWith("accent_") ? recent : context;
     if (q.type === "choice") {
       const labels = Object.keys(q.criteria);
       const raw = labels.map((l) => (l === "none" ? 0.6 : overlap(q.criteria[l], hay) * 1.5));
@@ -55,10 +55,10 @@ export const mockJudge: Judge = async (request: SystemOneRequest<Questions>) => 
       answers[name] = { type: "choice", choice: best, confidence: probabilities[best], probabilities };
     } else if (q.type === "noul") {
       const hits = overlap(q.criteria?.true ?? q.instructions, hay);
-      const p = name === "sceneShift" ? (/\b(later|meanwhile|next morning|arrived)\b/i.test(state.newest_passage) ? 0.8 : 0.1) : Math.min(0.95, 0.1 + hits * 0.35);
+      const p = name === "sceneShift" ? (/\b(later|meanwhile|next morning|arrived)\b/i.test(state.latest_lines) ? 0.8 : 0.1) : Math.min(0.95, 0.1 + hits * 0.35);
       answers[name] = { type: "noul", noul: p };
     } else if (q.type === "score") {
-      const tense = /\b(scream|run|ran|fight|storm|crash|blood|fear|chase)/i.test(state.newest_passage);
+      const tense = /\b(scream|run|ran|fight|storm|crash|blood|fear|chase)/i.test(state.latest_lines);
       answers[name] = { type: "score", score: tense ? 3 : 1, confidence: 0.5, legend: {}, probabilities: {} };
     }
   }

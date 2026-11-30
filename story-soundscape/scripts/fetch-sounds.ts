@@ -12,7 +12,7 @@ import { allSounds } from "../src/catalog.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, "sounds");
-const sounds = allSounds();
+const sounds = allSounds().filter((s) => !s.file.startsWith("cc0/")); // cc0 one-shots ship in ./sfx
 const missing = sounds.filter((s) => !existsSync(join(OUT, s.file)));
 if (!missing.length) {
   console.log(`All ${sounds.length} sounds already in ./sounds`);

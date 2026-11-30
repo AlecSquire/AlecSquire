@@ -179,7 +179,8 @@ export class Mixer {
     src.buffer = buf;
     src.connect(g).connect(this.master);
     const t = this.ctx.currentTime;
-    const fadeOut = Math.min(1.5, dur / 3);
+    // A one-shot shorter than its slot plays to its natural end; a slice of a long recording fades.
+    const fadeOut = dur >= buf.duration - 0.01 ? 0.03 : Math.min(1.5, dur / 3);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(gain, t + 0.25);
     g.gain.setValueAtTime(gain, t + dur - fadeOut);

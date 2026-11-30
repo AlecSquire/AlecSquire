@@ -5,7 +5,7 @@
  *
  *   place / rain / wind / water  -> `choice`  (probabilities become crossfade weights)
  *   layer_<name>                 -> `noul`    (yes-probability becomes volume)
- *   accent                       -> `choice`  (a one-off event in the newest passage)
+ *   accent                       -> `choice`  (a one-off event in the latest lines)
  *   intensity                    -> `score`   (0 calm .. 4 chaotic, nudges the master level)
  *   sceneShift                   -> `noul`    (new place/time? then crossfade quickly)
  *
@@ -15,7 +15,7 @@
 
 import { choice, noul, score, type ChoiceQuestion, type NoulQuestion, type SystemOneRequest, type SystemOneResult } from "@typesafe-ai/sdk";
 import { readFileSync } from "node:fs";
-import { accents, groups, layers, outdoorIds, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
+import { accents, groups, layers, outdoorIds, type Accent, type AccentKey, type Group, type GroupKey, type Sound } from "./catalog.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Questions
@@ -29,16 +29,28 @@ function groupQuestion<G extends Group>(g: G): ChoiceQuestion<Record<GroupLabels
   return choice(g.question, criteria as Record<GroupLabels<G>, string>);
 }
 
-function accentQuestion() {
-  const criteria: Record<string, string> = {
-    none: "Nothing in the newest passage makes a distinct, momentary sound — or it's only mentioned in dialogue, memory or metaphor.",
-  };
-  for (const [label, a] of Object.entries(accents)) criteria[label] = a.describe;
-  return choice(
-    "Which ONE momentary sound actually happens in the NEWEST passage (not earlier in the story)?",
-    criteria as Record<AccentKey | "none", string>,
-  );
-}
+// One yes/no per accent (rather than one "which sound?" choice) so a bear AND a door can both
+// sound in the same lines, and a creature simply turning up in the action counts.
+//
+// Two wordings, both tested against Jev. "Would a sound effect fit?" catches creatures and objects
+// that are merely present ("met a bear": 58% → 96%) while similes and dreams stay under 10% — but
+// it's too generous for people noises (meeting a bear "deserves" a gasp), so those are asked strictly.
+const fitsQuestion = (what: string) =>
+  noul(`Reading the LATEST LINES aloud, would a sound effect of this fit right now? ${what}`, {
+    true: `Yes — ${what} This is in the action right now (being met, seen, arriving, attacking, or making its noise).`,
+    false: "No — it isn't in the latest lines' action: only a comparison, a dream or memory, someone talking about it, or not there at all.",
+  });
+const strictQuestion = (what: string) =>
+  noul(`In the LATEST LINES, does a character actually do this: ${what}`, {
+    true: `Yes — the text says so: ${what}`,
+    false: "No — nobody in the latest lines actually does it, even if the moment is surprising, scary or funny.",
+  });
+const accentQuestions = Object.fromEntries(
+  (Object.entries(accents) as [AccentKey, Accent][]).map(([key, a]) => [
+    `accent_${key}`,
+    a.family === "voice" ? strictQuestion(a.describe) : fitsQuestion(a.describe),
+  ]),
+) as Record<`accent_${AccentKey}`, NoulQuestion>;
 
 const layerQuestions = Object.fromEntries(
   layers.map((l) => [
@@ -56,8 +68,8 @@ export const questions = {
   wind: groupQuestion(groups.wind),
   water: groupQuestion(groups.water),
   ...layerQuestions,
-  accent: accentQuestion(),
-  intensity: score("How intense is the moment at the END of the newest passage?", [
+  ...accentQuestions,
+  intensity: score("How intense is the moment at the END of the latest lines?", [
     "Calm, peaceful, still.",
     "Gentle, relaxed.",
     "Moderate, ordinary activity.",
@@ -65,10 +77,10 @@ export const questions = {
     "Chaotic, violent, a storm or battle at its height.",
   ]),
   sceneShift: noul(
-    "Does the NEWEST passage move the story to a different place or a different time compared to the story so far?",
+    "Does the LATEST LINES move the story to a different place or a different time compared to the story so far?",
   ),
   indoors: noul(
-    "At the END of the newest passage, is the point-of-view character indoors — inside a building, room, cave, tent or vehicle cabin?",
+    "At the END of the latest lines, is the point-of-view character indoors — inside a building, room, cave, tent or vehicle cabin?",
   ),
 };
 
@@ -131,8 +143,12 @@ export interface Insight {
 // ---------------------------------------------------------------------------------------------
 
 const STORY_CONTEXT_CHARS = 1500;
-const ACCENT_MIN_CONFIDENCE = 0.55;
-const ACCENT_COOLDOWN_MS = 12_000;
+const LATEST_LINES_WORDS = 22;
+const latestLines = (story: string, passage: string) => `${story} ${passage}`.trim().split(/\s+/).slice(-LATEST_LINES_WORDS).join(" ");
+const ACCENT_MIN_CONFIDENCE = 0.7;
+const ACCENT_COOLDOWN_MS = 15_000;
+/** After a creature (or voice) accent plays, others in its family wait this long. */
+const FAMILY_REST_MS = 10_000;
 /** A "moment" layer (kettle, siren, cat purring) keeps going this long after its last mention, then stops. */
 const MOMENT_HOLD_MS = 20_000;
 /** More than this many loops turns to mush (and an ESP32 can only mix a handful). */
@@ -147,12 +163,14 @@ const INDOOR_OUTDOOR_LEVEL = 0.35;
 // Level-matching: the recordings differ by ~30 dB, so bring each to a common loudness first and
 // let the catalog's `volume` express the mix intent (bed vs detail) rather than fix the files.
 const LOUDNESS_TARGET_LUFS = -26;
+/** One-shots sit a few dB above the beds so a roar or a door actually lands. */
+const ACCENT_TARGET_LUFS = -23;
 const weatherIds = new Set([...Object.values(groups.rain.members), ...Object.values(groups.wind.members)].map((m) => m.id));
 const lufs: Record<string, number> = JSON.parse(readFileSync(new URL("./loudness.json", import.meta.url), "utf8")).lufs;
-function levelMatch(file: string): number {
+function levelMatch(file: string, target = LOUDNESS_TARGET_LUFS): number {
   const measured = lufs[file];
   if (measured === undefined) return 1;
-  return Math.min(5, Math.max(0.15, 10 ** ((LOUDNESS_TARGET_LUFS - measured) / 20)));
+  return Math.min(5, Math.max(0.15, 10 ** ((target - measured) / 20)));
 }
 
 /** Map a probability onto a volume: ignore weak hunches, reach full volume well before certainty. */
@@ -164,6 +182,7 @@ export class Director {
   /** Smoothed gain per sound id (before per-sound volume). */
   #presence = new Map<string, number>();
   #lastAccentAt = new Map<string, number>();
+  #lastFamilyAt = new Map<string, number>();
   /** The one sound currently chosen in each exclusive group ("none" for silence). */
   #groupPick = new Map<GroupKey, string>();
   /** When each moment layer was last mentioned, and how strongly. */
@@ -181,6 +200,7 @@ export class Director {
     this.#story = "";
     this.#presence.clear();
     this.#lastAccentAt.clear();
+    this.#lastFamilyAt.clear();
     this.#groupPick.clear();
     this.#momentHeard.clear();
   }
@@ -190,10 +210,14 @@ export class Director {
     const result = await this.judge({
       state: {
         story_so_far: this.#story.slice(-STORY_CONTEXT_CHARS) || "(this is the start of the story)",
-        newest_passage: passage,
-        sounds_playing_now: this.#playingDescriptions(),
+        // Narration arrives a few words at a time, so give Jev the last line or two, not a fragment.
+        latest_lines: latestLines(this.#story, passage),
+        just_heard: passage,
+        // Deliberately NOT telling Jev what's playing: it reads that as evidence and keeps saying
+        // yes (Sir Bumble fell in the moat once; the story stayed "underwater" for good). Stickiness
+        // comes from SWITCH_MARGIN instead.
         reading_notes:
-          "This is a story being read aloud. Judge the scene the characters are physically in at the end of the newest passage. " +
+          "This is a story being read aloud. Judge the scene the characters are physically in at the end of the latest lines. " +
           "Settings and weather carry on from earlier until the story says they change.",
       },
       questions,
@@ -218,15 +242,6 @@ export class Director {
       this.#presence.set(id, 0); // gone from the scene; clients fade it out over fadeMs
     }
     return this.#toScene(this.#last.passage, this.#last.result, 0, true);
-  }
-
-  #playingDescriptions(): string[] {
-    const out: string[] = [];
-    for (const g of Object.values(groups) as Group[])
-      for (const m of Object.values(g.members)) if ((this.#presence.get(m.id) ?? 0) > 0.2) out.push(m.describe);
-    // Only the lasting parts of the scene. Telling Jev a moment sound is playing makes it keep saying yes.
-    for (const l of layers) if (l.lifetime === "scene" && (this.#presence.get(l.id) ?? 0) > 0.2) out.push(l.yes);
-    return out;
   }
 
   /** `replay`: re-mix the last answers (for expiry) — don't renew moments or replay accents. */
@@ -260,7 +275,7 @@ export class Director {
         targets.set(l, shape(p, 0.4, 0.85));
         continue;
       }
-      // Moment: switch on when the newest passage mentions it, hold for a while, then expire.
+      // Moment: switch on when the latest lines mentions it, hold for a while, then expire.
       if (p > 0.6 && !replay) this.#momentHeard.set(l.id, { at: now, p });
       const heard = this.#momentHeard.get(l.id);
       const live = heard && now - heard.at < MOMENT_HOLD_MS;
@@ -299,16 +314,30 @@ export class Director {
       ...(muffled ? { muffled: true } : {}),
     }));
 
+    // Accents: anything Jev is confident about, loudest two, each with a cooldown — the latest
+    // lines overlap from call to call, so the same wolves would otherwise howl every few words.
     const accentsOut: AccentCue[] = [];
-    const accent = answers.accent;
-    if (accent.choice !== "none" && !replay) {
-      picks.push({ question: "accent", answer: accent.choice, p: accent.confidence });
-      const cue = accents[accent.choice];
+    if (!replay) {
       const now = Date.now();
-      const last = this.#lastAccentAt.get(cue.id) ?? 0;
-      if (accent.confidence >= ACCENT_MIN_CONFIDENCE && now - last > ACCENT_COOLDOWN_MS) {
+      const fired = (Object.keys(accents) as AccentKey[])
+        .map((key) => ({ key, p: answers[`accent_${key}`].noul }))
+        .filter(({ p }) => p >= ACCENT_MIN_CONFIDENCE)
+        .sort((a, b) => b.p - a.p);
+      // A family gets one turn, decided by its most likely member: if that one is cooling down
+      // (the bear growled 5 s ago and is still "the bear"), a lesser cousin mustn't fill in.
+      const familiesUsed = new Set<string>();
+      for (const { key, p } of fired) {
+        picks.push({ question: "accent", answer: key, p });
+        const cue: Accent = accents[key];
+        if (cue.family) {
+          if (familiesUsed.has(cue.family)) continue;
+          familiesUsed.add(cue.family);
+          if (now - (this.#lastFamilyAt.get(cue.family) ?? 0) < FAMILY_REST_MS) continue;
+        }
+        if (accentsOut.length >= 2 || now - (this.#lastAccentAt.get(cue.id) ?? 0) < ACCENT_COOLDOWN_MS) continue;
         this.#lastAccentAt.set(cue.id, now);
-        accentsOut.push({ id: cue.id, file: cue.file, gain: round(cue.volume * levelMatch(cue.file)), durationMs: cue.durationMs });
+        if (cue.family) this.#lastFamilyAt.set(cue.family, now);
+        accentsOut.push({ id: cue.id, file: cue.file, gain: round(cue.volume * levelMatch(cue.file, ACCENT_TARGET_LUFS)), durationMs: cue.durationMs });
       }
     }
 

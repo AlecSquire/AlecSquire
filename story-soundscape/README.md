@@ -3,7 +3,7 @@
 Read a story aloud, and matching ambient sound plays underneath it: waves, rain, a tavern, a crackling fire, thunder when the thunder comes. **Jev** from TypeSafe decides what should be playing. It runs on your own machine: your phone is the mic and speaker for now, and an ESP32 will take over later.
 
 ```
-phone (speech-to-text in the browser) ──text──▶ local server ──▶ Jev: 27 typed questions, one call
+phone (speech-to-text in the browser) ──text──▶ local server ──▶ Jev: ~55 typed questions, one call
                                                      │
 every connected device ◀── scene: target gains + one-shot accents ◀──┘
 ```
@@ -16,7 +16,7 @@ Jev answers typed questions and returns **probabilities**, not prose. That suits
 |---|---|---|
 | `choice` | place, rain, wind, water (one option per group) | Each option's probability sets its crossfade weight. If Jev says 60% heavy rain and 40% light rain, both play, blended. |
 | `noul` | 19 independent layers (fire, birds, crickets, gulls…) | The yes-probability becomes the volume. Uncertain means quiet. |
-| `choice` | accent: a one-off event in the newest passage | Plays once (thunder, wolf, footsteps…) if confidence ≥ 0.55 |
+| `noul` ×31 | accents: a one-off sound in the latest lines (thunder, bear, swords, door, splash, laugh, spell…) | Plays once if ≥ 70% likely. Up to two at a time, each with a cooldown, and only one creature at a time |
 | `score` | intensity, 0 (calm) to 4 (chaotic) | Nudges the master level |
 | `noul` | did the scene move? | Fast 2.5 s crossfade on a scene change, slow 6 s drift otherwise |
 | `noul` | are they indoors? | Outdoor sounds turned down and muffled |
@@ -48,6 +48,16 @@ npm run try -- mystory.txt   # your own text, one passage per line
 
 `npm run mock` and `npm run try -- --mock` swap Jev for a crude keyword matcher, so you can test the audio and UI without a key. Its sound choices are deliberately poor. It only exercises the plumbing.
 
+## One-off sounds (accents)
+
+Ambient loops come from Moodist. For stories, especially kids' books, the app also has 16 CC0 one-shots in `sfx/`: bear, monster, giant, swords, punch, door, creak, splash, snore, burp, scream, gasp, laugh, spell, coins, chains. They're committed to the repo, and their sources are in `sfx/LICENSE.md`.
+
+- Each accent is its own Jev yes/no question, so several can be considered at once.
+- **Creatures and objects** are asked "would a sound effect of this fit right now?". A bear that's merely *met* counts (tested: 58% → 96%), while similes ("brave as a bear") and dreams stay under 10%.
+- **People noises** (gasp, scream, laugh, snore, burp) are asked strictly: a character must actually do it, not just be in a scary or funny moment.
+- **Families don't stack.** A bear won't also get a monster roar. The most likely creature plays, then the family rests for 10 s.
+- Jev sees the last ~22 words, not just the 3 new ones, so "met a bear" isn't lost when narration arrives in fragments.
+
 ## How the mix stays clean
 
 - **One sound per group.** Place, rain, wind and water each play only Jev's top pick. A group switches only when another option is at least 15 points more likely, or when the scene changes.
@@ -68,7 +78,7 @@ Jev answers in about 100 ms, so the work is in not making it wait:
 
 ## Tuning
 
-- **Sounds:** `src/catalog.ts`. Each entry has a `volume` (mix intent) and a `describe` (what Jev reads).
+- **Sounds:** `src/catalog.ts`. Each entry has a `volume` (mix intent) and a `describe` (what Jev reads). To add a one-shot, drop an MP3 in `sfx/`, add its loudness to `src/loudness.json`, and add an `accents` entry with `fx("name")`.
 - **Mix rules:** constants at the top of the director section in `src/director.ts`: `MAX_LAYERS`, `LOUDNESS_BUDGET`, `SWITCH_MARGIN`, `INDOOR_OUTDOOR_LEVEL`, and `shape()` thresholds for how eagerly sounds come in.
 - **How much narration per Jev call:** `PARTIAL_STEP`, `MIN_WORDS` and `IDLE_FLUSH_MS` in `src/server.ts`.
 - **How long moment sounds last:** `MOMENT_HOLD_MS` in `src/director.ts`; which layers are moments is set by `lifetime` in `src/catalog.ts`.

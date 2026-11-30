@@ -7,13 +7,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { allSounds } from "../src/catalog.ts";
+import { allSounds, soundPath } from "../src/catalog.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, "sd-card", "sounds");
 let made = 0, bytes = 0;
 for (const s of allSounds()) {
-  const src = join(ROOT, "sounds", s.file);
+  const src = soundPath(ROOT, s.file);
   const dst = join(OUT, s.file.replace(/\.[^.]+$/, ".wav"));
   if (!existsSync(src)) { console.warn(`  ! missing ${s.file} — run \`npm run sounds\``); continue; }
   if (!existsSync(dst)) {
